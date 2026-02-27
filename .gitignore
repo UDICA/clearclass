@@ -1,0 +1,50 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.eggs/
+*.egg
+.venv/
+venv/
+env/
+
+# Testing
+.pytest_cache/
+.coverage
+htmlcov/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Environment
+.env
+*.env.local
+
+# CmdStan compiled artifacts
+backend/src/stan/*.hpp
+backend/src/stan/gp_bernoulli
+backend/src/stan/hsgp_bernoulli
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Planning artifacts — never commit
+CLAUDE.md
+PLAN.md
+docs/plans/
+
+# Node
+node_modules/
+frontend/dist/
+
+# Docker
+.docker/
+
+# Uploads
+uploads/
