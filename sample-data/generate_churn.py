@@ -207,8 +207,9 @@ def _create_sparse_regions(
     )
     # Remove ~70% of observations in this corner.
     corner1_idx = np.where(corner1)[0]
-    drop1 = rng.choice(corner1_idx, size=int(0.7 * len(corner1_idx)), replace=False)
-    keep_mask[drop1] = False
+    if len(corner1_idx) > 1:
+        drop1 = rng.choice(corner1_idx, size=int(0.7 * len(corner1_idx)), replace=False)
+        keep_mask[drop1] = False
 
     # Corner 2: spend < 30 AND usage > 25
     corner2 = (df["monthly_spend"] < 30) & (df["usage_frequency"] > 25)

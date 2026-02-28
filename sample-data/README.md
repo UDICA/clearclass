@@ -5,14 +5,17 @@ six numerical features and a binary churn label.
 
 ## Features
 
-| Column                     | Type  | Description                           | Range       |
-| -------------------------- | ----- | ------------------------------------- | ----------- |
-| `tenure_months`            | float | Months the customer has been active   | 0.5 -- 72   |
-| `monthly_spend`            | float | Average monthly spend (USD)           | 15 -- 350   |
-| `support_tickets`          | int   | Total support tickets filed           | 0 -- 15     |
-| `usage_frequency`          | float | Sessions per month                    | 0.5 -- 60   |
-| `satisfaction_score`       | float | Last survey score                     | 1.0 -- 10.0 |
-| `days_since_last_activity` | int   | Days since last login                 | 0 -- 120    |
+| Column                     | Type  | Description                           | Possible range |
+| -------------------------- | ----- | ------------------------------------- | -------------- |
+| `tenure_months`            | float | Months the customer has been active   | 0.5 -- 72      |
+| `monthly_spend`            | float | Average monthly spend (USD)           | 15 -- 350      |
+| `support_tickets`          | int   | Total support tickets filed           | 0 -- 15        |
+| `usage_frequency`          | float | Sessions per month                    | 0.5 -- 60      |
+| `satisfaction_score`       | float | Last survey score                     | 1.0 -- 10.0    |
+| `days_since_last_activity` | int   | Days since last login                 | 0 -- 120       |
+
+Actual extremes in the default dataset (seed 42) will be narrower; these are the
+generator's clip bounds.
 
 ## Target
 
