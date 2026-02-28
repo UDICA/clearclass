@@ -45,6 +45,11 @@ transformed parameters {
   // Latent GP function values at training locations
   vector[N] f;
 
+  // Cholesky factor of the training covariance matrix, declared at this
+  // scope so generated quantities can reuse it for conditional predictions
+  // without a redundant O(N^3) decomposition.
+  matrix[N, N] L_K;
+
   {
     // Build the RBF-ARD covariance matrix.
     // The ARD kernel is: k(x_i, x_j) = alpha^2 * exp(-0.5 * sum_d ((x_id - x_jd) / rho_d)^2)
@@ -54,7 +59,6 @@ transformed parameters {
     // variance. This is algebraically equivalent to the ARD kernel.
     matrix[N, D] X_scaled;
     matrix[N, N] K;
-    matrix[N, N] L;
 
     for (d in 1:D) {
       X_scaled[, d] = X[, d] / rho[d];
@@ -75,11 +79,11 @@ transformed parameters {
     // decomposition. Without it, near-duplicate training points (after scaling)
     // produce a numerically singular matrix. 1e-6 is small enough to not
     // distort the posterior but large enough for Cholesky to succeed.
-    L = cholesky_decompose(K);
+    L_K = cholesky_decompose(K);
 
     // Non-centered transform: f = L * f_raw
     // Since f_raw ~ N(0, I), this gives f ~ N(0, K) — the GP prior.
-    f = L * f_raw;
+    f = L_K * f_raw;
   }
 }
 
@@ -130,11 +134,9 @@ generated quantities {
   if (N_test > 0) {
     matrix[N, D] X_sc;
     matrix[N_test, D] X_test_sc;
-    matrix[N, N] K_train;
-    matrix[N, N] L_train;
     matrix[N_test, N] K_star;
     vector[N_test] f_test_mu;
-    matrix[N, N_test] L_solve_Kstar_T;  // L^{-1} * K_star^T
+    matrix[N, N_test] L_solve_Kstar_T;  // L_K^{-1} * K_star^T
     vector[N_test] f_test_var;
 
     // Rescale features identically to the training block
@@ -142,17 +144,6 @@ generated quantities {
       X_sc[, d] = X[, d] / rho[d];
       X_test_sc[, d] = X_test[, d] / rho[d];
     }
-
-    // Rebuild training covariance (same kernel as transformed parameters)
-    for (i in 1:N) {
-      K_train[i, i] = square(alpha) + 1e-6;
-      for (j in (i + 1):N) {
-        real sq_d = dot_self(X_sc[i] - X_sc[j]);
-        K_train[i, j] = square(alpha) * exp(-0.5 * sq_d);
-        K_train[j, i] = K_train[i, j];
-      }
-    }
-    L_train = cholesky_decompose(K_train);
 
     // Cross-covariance between test and training points
     for (i in 1:N_test) {
@@ -163,19 +154,21 @@ generated quantities {
     }
 
     // Conditional mean: mu_test = K_star * K_train^{-1} * f
-    // Solved via: L * v1 = f, then L^T * v2 = v1, then mu = K_star * v2
+    // Reuses L_K from transformed parameters to avoid redundant O(N^3) Cholesky.
+    // Solved via two triangular solves: L*v1 = f, then L^T*v2 = v1 (using
+    // mdivide_right_tri_low transpose trick since STAN only has lower-tri solvers).
     {
       vector[N] v;
-      v = mdivide_left_tri_low(L_train, f);
-      v = mdivide_right_tri_low(v', L_train)';
+      v = mdivide_left_tri_low(L_K, f);
+      v = mdivide_right_tri_low(v', L_K)';
       f_test_mu = K_star * v;
     }
 
     // Conditional variance for each test point.
     // Sigma_test = K_** - K_star * K_train^{-1} * K_star^T
     // We only need the diagonal (per-point variance), computed as:
-    //   var_i = k(x*_i, x*_i) - || L^{-1} * k_star_i ||^2
-    L_solve_Kstar_T = mdivide_left_tri_low(L_train, K_star');
+    //   var_i = k(x*_i, x*_i) - || L_K^{-1} * k_star_i ||^2
+    L_solve_Kstar_T = mdivide_left_tri_low(L_K, K_star');
 
     for (i in 1:N_test) {
       real k_self = square(alpha);  // kernel at zero distance
