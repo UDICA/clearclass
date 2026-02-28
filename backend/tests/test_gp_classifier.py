@@ -224,3 +224,27 @@ class TestGPDiagnostics:
 
         # Divergences count should be non-negative
         assert diags["n_divergences"] >= 0
+
+
+class TestGPPreFitGuards:
+    """Calling methods before fit() should raise RuntimeError."""
+
+    def test_predict_train_before_fit(self):
+        clf = GPClassifier()
+        with pytest.raises(RuntimeError, match="not been fitted"):
+            clf.predict_train()
+
+    def test_predict_test_before_fit(self):
+        clf = GPClassifier()
+        with pytest.raises(RuntimeError, match="not been fitted"):
+            clf.predict_test()
+
+    def test_feature_relevance_before_fit(self):
+        clf = GPClassifier()
+        with pytest.raises(RuntimeError, match="not been fitted"):
+            clf.get_feature_relevance()
+
+    def test_diagnostics_before_fit(self):
+        clf = GPClassifier()
+        with pytest.raises(RuntimeError, match="not been fitted"):
+            clf.get_diagnostics()
