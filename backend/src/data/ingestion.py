@@ -9,7 +9,7 @@ from pathlib import Path
 import pandas as pd
 from pydantic import BaseModel
 
-from src.data.validation import validate_binary_target, validate_dataset
+from src.data.validation import validate_dataset
 
 
 class ColumnAnalysis(BaseModel):

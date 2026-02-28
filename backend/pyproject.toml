@@ -38,6 +38,9 @@ line-length = 100
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "N", "UP", "B", "SIM"]
+# N803/N806: uppercase variable names (X, X_train, etc.) are standard convention
+# in scientific/ML code, following scikit-learn and numpy usage.
+ignore = ["N803", "N806"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
