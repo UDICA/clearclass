@@ -98,7 +98,14 @@ def split_data(
 
     Returns:
         TrainTestSplit with features, targets, and original indices.
+
+    Raises:
+        ValueError: If train_ratio is not in (0, 1).
     """
+    if not 0.0 < train_ratio < 1.0:
+        raise ValueError(
+            f"train_ratio must be between 0 and 1 (exclusive), got {train_ratio}."
+        )
     indices = np.arange(len(y))
     test_size = 1.0 - train_ratio
 
@@ -142,36 +149,28 @@ def preprocess(
     Returns:
         PreprocessedData with standardized train/test splits and the fitted scaler.
     """
+    if not 0.0 < train_ratio < 1.0:
+        raise ValueError(
+            f"train_ratio must be between 0 and 1 (exclusive), got {train_ratio}."
+        )
+
     X = df[feature_columns].values
     y = df[target_column].values
 
     # Split first to avoid data leakage in standardization
-    indices = np.arange(len(y))
-    test_size = 1.0 - train_ratio
-
-    train_idx, test_idx = train_test_split(
-        indices,
-        test_size=test_size,
-        random_state=random_state,
-        stratify=y,
-    )
-
-    X_train_raw = X[train_idx]
-    X_test_raw = X[test_idx]
-    y_train = y[train_idx]
-    y_test = y[test_idx]
+    raw_split = split_data(X, y, train_ratio=train_ratio, random_state=random_state)
 
     # Standardize: fit on training data only, transform both
-    X_train_scaled, scaler = standardize_features(X_train_raw)
-    X_test_scaled, _ = standardize_features(X_test_raw, scaler=scaler)
+    X_train_scaled, scaler = standardize_features(raw_split.X_train)
+    X_test_scaled, _ = standardize_features(raw_split.X_test, scaler=scaler)
 
     split = TrainTestSplit(
         X_train=X_train_scaled,
         X_test=X_test_scaled,
-        y_train=y_train,
-        y_test=y_test,
-        train_indices=train_idx,
-        test_indices=test_idx,
+        y_train=raw_split.y_train,
+        y_test=raw_split.y_test,
+        train_indices=raw_split.train_indices,
+        test_indices=raw_split.test_indices,
     )
 
     return PreprocessedData(

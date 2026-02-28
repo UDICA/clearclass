@@ -14,9 +14,7 @@ from src.data.ingestion import (
     load_csv,
 )
 
-SAMPLE_DATA_PATH = Path(
-    "/mnt/d/Proyectos-IA/github_public_repos/clearclass/sample-data/churn_demo.csv"
-)
+SAMPLE_DATA_PATH = Path(__file__).resolve().parents[2] / "sample-data" / "churn_demo.csv"
 
 
 @pytest.fixture

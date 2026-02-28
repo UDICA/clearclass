@@ -167,14 +167,18 @@ def validate_dataset(df: pd.DataFrame, target_column: str) -> ValidationResult:
             "GP classification requires at least 1 non-constant numeric feature."
         )
 
-    # Check for missing values in features and warn
+    # Reject features with missing values — GP classification requires complete data
+    cols_with_missing = []
     for col in kept_columns:
         n_missing = df[col].isna().sum()
         if n_missing > 0:
-            warnings.append(
-                f"Feature '{col}' has {n_missing} missing value(s) "
-                f"({n_missing / len(df) * 100:.1f}% of rows)."
-            )
+            cols_with_missing.append(f"'{col}' ({n_missing} missing)")
+    if cols_with_missing:
+        raise ValueError(
+            "GP classification requires complete data. "
+            f"Features with missing values: {', '.join(cols_with_missing)}. "
+            "Please remove or impute missing values before uploading."
+        )
 
     return ValidationResult(
         kept_columns=kept_columns,

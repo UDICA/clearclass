@@ -1,5 +1,7 @@
 """Tests for the data validation module."""
 
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -171,9 +173,8 @@ class TestValidateDataset:
 
     def test_validate_dataset_with_sample_data(self):
         """Validates the actual churn_demo.csv sample dataset."""
-        df = pd.read_csv(
-            "/mnt/d/Proyectos-IA/github_public_repos/clearclass/sample-data/churn_demo.csv"
-        )
+        sample_path = Path(__file__).resolve().parents[2] / "sample-data" / "churn_demo.csv"
+        df = pd.read_csv(sample_path)
         result = validate_dataset(df, target_column="churned")
 
         assert isinstance(result, ValidationResult)
