@@ -3,6 +3,7 @@ import { Header } from "@/components/Layout/Header";
 import { Sidebar } from "@/components/Layout/Sidebar";
 import { Footer } from "@/components/Layout/Footer";
 import { UploadView } from "@/components/Upload/UploadView";
+import { FittingStatus } from "@/components/Fitting/FittingStatus";
 import type { AppView, FitRequest, UploadResponse } from "@/types";
 import { startFitting } from "@/services/api";
 
@@ -118,7 +119,7 @@ function App() {
             />
           )}
           {currentView === "fitting" && (
-            <FittingPlaceholder
+            <FittingStatus
               jobId={jobId}
               onFitComplete={handleFitComplete}
             />
@@ -134,25 +135,6 @@ function App() {
 }
 
 // --- Placeholder components (replaced in later phases) ---
-
-function FittingPlaceholder({
-  jobId,
-  onFitComplete: _onFitComplete,
-}: {
-  jobId: string | null;
-  onFitComplete: () => void;
-}) {
-  return (
-    <div className="space-y-4">
-      <h2 className="text-lg font-semibold">Model Fitting</h2>
-      <p className="text-sm text-muted-foreground">
-        {jobId
-          ? `Fitting job ${jobId} in progress...`
-          : "No fitting job started yet."}
-      </p>
-    </div>
-  );
-}
 
 function ResultsPlaceholder({ jobId }: { jobId: string | null }) {
   return (
