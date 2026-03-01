@@ -44,12 +44,9 @@ export function useModelFitting(
   const [error, setError] = useState<string | null>(null);
   const [isPolling, setIsPolling] = useState(false);
 
-  // Refs to avoid stale closures in the interval callback
+  // Ref to avoid stale closure for the onComplete callback in the interval
   const onCompleteRef = useRef(onComplete);
   onCompleteRef.current = onComplete;
-
-  const jobIdRef = useRef(jobId);
-  jobIdRef.current = jobId;
 
   /** Apply a status response to local state. */
   const applyStatus = useCallback((data: FitStatusResponse) => {
@@ -80,7 +77,7 @@ export function useModelFitting(
       if (cancelled) return;
 
       try {
-        const data = await getFitStatus(jobIdRef.current!);
+        const data = await getFitStatus(jobId);
         if (cancelled) return;
 
         applyStatus(data);

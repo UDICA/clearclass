@@ -229,85 +229,11 @@ export function ChainDiagnostics({ jobId }: ChainDiagnosticsProps) {
           <p className="text-sm font-medium">Effective sample size (ESS)</p>
 
           {lowEssBulk.length > 0 && (
-            <div className="space-y-1">
-              <p className="text-xs text-destructive">
-                Bulk ESS: {lowEssBulk.length} parameter
-                {lowEssBulk.length === 1 ? "" : "s"} below {ESS_LOW_THRESHOLD}
-              </p>
-              <div className="max-h-32 overflow-auto rounded-md border border-border">
-                <table className="w-full text-sm" role="table">
-                  <thead>
-                    <tr className="border-b border-border bg-muted/50">
-                      <th
-                        className="px-3 py-1.5 text-left font-medium"
-                        scope="col"
-                      >
-                        Parameter
-                      </th>
-                      <th
-                        className="px-3 py-1.5 text-right font-medium"
-                        scope="col"
-                      >
-                        Bulk ESS
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {lowEssBulk.map(([param, value]) => (
-                      <tr key={param} className="border-b border-border last:border-0">
-                        <td className="px-3 py-1.5 font-mono text-xs">
-                          {param}
-                        </td>
-                        <td className="px-3 py-1.5 text-right font-mono text-xs text-destructive">
-                          {Math.round(value).toLocaleString()}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
+            <LowEssTable label="Bulk ESS" entries={lowEssBulk} />
           )}
 
           {lowEssTail.length > 0 && (
-            <div className="space-y-1">
-              <p className="text-xs text-destructive">
-                Tail ESS: {lowEssTail.length} parameter
-                {lowEssTail.length === 1 ? "" : "s"} below {ESS_LOW_THRESHOLD}
-              </p>
-              <div className="max-h-32 overflow-auto rounded-md border border-border">
-                <table className="w-full text-sm" role="table">
-                  <thead>
-                    <tr className="border-b border-border bg-muted/50">
-                      <th
-                        className="px-3 py-1.5 text-left font-medium"
-                        scope="col"
-                      >
-                        Parameter
-                      </th>
-                      <th
-                        className="px-3 py-1.5 text-right font-medium"
-                        scope="col"
-                      >
-                        Tail ESS
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {lowEssTail.map(([param, value]) => (
-                      <tr key={param} className="border-b border-border last:border-0">
-                        <td className="px-3 py-1.5 font-mono text-xs">
-                          {param}
-                        </td>
-                        <td className="px-3 py-1.5 text-right font-mono text-xs text-destructive">
-                          {Math.round(value).toLocaleString()}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
+            <LowEssTable label="Tail ESS" entries={lowEssTail} />
           )}
 
           {lowEssBulk.length === 0 && lowEssTail.length === 0 && (
@@ -341,12 +267,65 @@ export function ChainDiagnostics({ jobId }: ChainDiagnosticsProps) {
 
 /** Format fit time in seconds to a human-readable string. */
 function formatFitTime(seconds: number): string {
-  if (seconds < 60) {
-    return `${seconds.toFixed(1)}s`;
+  // Use the rounded value to decide formatting so 59.95 shows as "1m 0s"
+  const rounded = Math.round(seconds * 10) / 10;
+  if (rounded < 60) {
+    return `${rounded.toFixed(1)}s`;
   }
   const minutes = Math.floor(seconds / 60);
-  const remainingSeconds = seconds % 60;
-  return `${minutes}m ${remainingSeconds.toFixed(0)}s`;
+  const remainingSeconds = Math.round(seconds % 60);
+  return `${minutes}m ${remainingSeconds}s`;
+}
+
+/** Table of parameters with ESS below threshold. */
+function LowEssTable({
+  label,
+  entries,
+}: {
+  label: string;
+  entries: [string, number][];
+}) {
+  return (
+    <div className="space-y-1">
+      <p className="text-xs text-destructive">
+        {label}: {entries.length} parameter{entries.length === 1 ? "" : "s"}{" "}
+        below {ESS_LOW_THRESHOLD}
+      </p>
+      <div className="max-h-32 overflow-auto rounded-md border border-border">
+        <table className="w-full text-sm" role="table">
+          <thead>
+            <tr className="border-b border-border bg-muted/50">
+              <th
+                className="px-3 py-1.5 text-left font-medium"
+                scope="col"
+              >
+                Parameter
+              </th>
+              <th
+                className="px-3 py-1.5 text-right font-medium"
+                scope="col"
+              >
+                {label}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {entries.map(([param, value]) => (
+              <tr
+                key={param}
+                className="border-b border-border last:border-0"
+              >
+                <td className="px-3 py-1.5 font-mono text-xs">{param}</td>
+                <td className="px-3 py-1.5 text-right font-mono text-xs text-destructive">
+                  {Math.round(value).toLocaleString()}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
 }
 
 /** Small stat display for the sampling configuration grid. */

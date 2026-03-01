@@ -136,7 +136,7 @@ export function FittingStatus({ jobId, onFitComplete }: FittingStatusProps) {
 
             {isActive && (
               <Progress
-                value={undefined}
+                value={null}
                 className="animate-pulse"
                 aria-label="Model fitting in progress"
               />
