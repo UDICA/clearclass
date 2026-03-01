@@ -2,7 +2,9 @@ import { useState, useCallback, useEffect } from "react";
 import { Header } from "@/components/Layout/Header";
 import { Sidebar } from "@/components/Layout/Sidebar";
 import { Footer } from "@/components/Layout/Footer";
-import type { AppView, UploadResponse } from "@/types";
+import { UploadView } from "@/components/Upload/UploadView";
+import type { AppView, FitRequest, UploadResponse } from "@/types";
+import { startFitting } from "@/services/api";
 
 /**
  * Root application component. Manages the three-step workflow:
@@ -18,6 +20,8 @@ function App() {
   const [uploadData, setUploadData] = useState<UploadResponse | null>(null);
   const [jobId, setJobId] = useState<string | null>(null);
   const [fitCompleted, setFitCompleted] = useState(false);
+  const [fitStarting, setFitStarting] = useState(false);
+  const [fitStartError, setFitStartError] = useState<string | null>(null);
 
   // Views unlock progressively based on what data is available
   const enabledViews: Record<AppView, boolean> = {
@@ -38,13 +42,27 @@ function App() {
   /** Called when upload or demo load succeeds. */
   const handleUploadComplete = useCallback((data: UploadResponse) => {
     setUploadData(data);
+    // Reset fit state when new data is uploaded
+    setJobId(null);
+    setFitCompleted(false);
+    setFitStartError(null);
   }, []);
 
-  /** Called when "Start Fitting" is clicked. Transitions to fitting view. */
-  const handleFitStart = useCallback((newJobId: string) => {
-    setJobId(newJobId);
-    setFitCompleted(false);
-    setCurrentView("fitting");
+  /** Called when "Start Fitting" is clicked. Calls API and transitions to fitting view. */
+  const handleStartFitting = useCallback(async (config: FitRequest) => {
+    setFitStarting(true);
+    setFitStartError(null);
+    try {
+      const response = await startFitting(config);
+      setJobId(response.job_id);
+      setFitCompleted(false);
+      setCurrentView("fitting");
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Failed to start fitting.";
+      setFitStartError(message);
+    } finally {
+      setFitStarting(false);
+    }
   }, []);
 
   /** Called when fitting job completes. Unlocks results view. */
@@ -86,10 +104,12 @@ function App() {
         />
         <main className="flex-1 overflow-auto p-6" role="main">
           {currentView === "upload" && (
-            <UploadPlaceholder
+            <UploadView
               uploadData={uploadData}
               onUploadComplete={handleUploadComplete}
-              onFitStart={handleFitStart}
+              onStartFitting={handleStartFitting}
+              isFitStarting={fitStarting}
+              fitStartError={fitStartError}
             />
           )}
           {currentView === "fitting" && (
@@ -108,28 +128,7 @@ function App() {
   );
 }
 
-// --- Placeholder components (replaced in Tasks 8.x and later phases) ---
-
-function UploadPlaceholder({
-  uploadData,
-  onUploadComplete: _onUploadComplete,
-  onFitStart: _onFitStart,
-}: {
-  uploadData: UploadResponse | null;
-  onUploadComplete: (data: UploadResponse) => void;
-  onFitStart: (jobId: string) => void;
-}) {
-  return (
-    <div className="space-y-4">
-      <h2 className="text-lg font-semibold">Upload &amp; Configure</h2>
-      <p className="text-sm text-muted-foreground">
-        {uploadData
-          ? `Dataset loaded: ${uploadData.stats.n_rows} rows, ${uploadData.stats.n_features} features`
-          : "Upload a CSV file or load the demo dataset to get started."}
-      </p>
-    </div>
-  );
-}
+// --- Placeholder components (replaced in later phases) ---
 
 function FittingPlaceholder({
   jobId,
