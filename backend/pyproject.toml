@@ -45,3 +45,6 @@ ignore = ["N803", "N806"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"
+markers = [
+    "slow: marks tests that run real MCMC sampling (deselect with '-m \"not slow\"')",
+]
