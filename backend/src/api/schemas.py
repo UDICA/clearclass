@@ -5,15 +5,14 @@ endpoints serialize/deserialize through these models, ensuring type
 safety and automatic documentation in the OpenAPI spec.
 """
 
-from enum import Enum
+from enum import StrEnum
 
 from pydantic import BaseModel, Field
-
 
 # --- Enums ---
 
 
-class FitMethod(str, Enum):
+class FitMethod(StrEnum):
     """Model selection method for the fitting request.
 
     Attributes:
@@ -27,7 +26,7 @@ class FitMethod(str, Enum):
     hsgp = "hsgp"
 
 
-class JobStatus(str, Enum):
+class JobStatus(StrEnum):
     """Status of an asynchronous model fitting job.
 
     Attributes:

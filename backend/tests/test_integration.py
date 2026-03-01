@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 from httpx import ASGITransport, AsyncClient
 
-from src.api.app import app, _datasets, _jobs
+from src.api.app import _datasets, _jobs, app
 
 SAMPLE_DATA_PATH = Path(__file__).resolve().parents[2] / "sample-data" / "churn_demo.csv"
 

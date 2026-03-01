@@ -7,14 +7,14 @@ test_integration.py covers the real pipeline.
 
 import io
 from pathlib import Path
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 import numpy as np
 import pandas as pd
 import pytest
 from httpx import ASGITransport, AsyncClient
 
-from src.api.app import app, _datasets, _jobs
+from src.api.app import _datasets, _jobs, app
 from src.api.schemas import JobStatus
 
 SAMPLE_DATA_PATH = Path(__file__).resolve().parents[2] / "sample-data" / "churn_demo.csv"

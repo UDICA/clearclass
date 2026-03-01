@@ -119,7 +119,10 @@ async def load_demo_data() -> UploadResponse:
         validation = validate_dataset(df, target_column)
         analysis = analyze_columns(df, target_column)
     except ValueError as exc:
-        raise HTTPException(status_code=500, detail=f"Sample data validation failed: {exc}") from exc
+        raise HTTPException(
+            status_code=500,
+            detail=f"Sample data validation failed: {exc}",
+        ) from exc
 
     dataset_id = str(uuid.uuid4())
     from src.api.app import _datasets

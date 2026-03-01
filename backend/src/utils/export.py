@@ -4,8 +4,8 @@ Generates CSV and markdown content from model results. These functions
 produce string content that the API serves as downloadable files.
 """
 
-import io
 import csv
+import io
 
 from src.inference.diagnostics import DiagnosticsSummary
 from src.inference.feature_relevance import FeatureRelevance, rank_features
