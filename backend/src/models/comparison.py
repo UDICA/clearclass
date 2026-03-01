@@ -11,9 +11,7 @@ import logging
 import numpy as np
 from pydantic import BaseModel
 
-from src.models.base import PredictionResult
-from src.models.gp_classifier import GPClassifier
-from src.models.hsgp_classifier import HSGPClassifier
+from src.models.base import BaseClassifier, PredictionResult
 
 logger = logging.getLogger(__name__)
 
@@ -53,14 +51,16 @@ class ComparisonRunner:
     """Runs both GP and HSGP on the same data and compares results.
 
     Args:
-        gp_classifier: A configured (but not yet fitted) GPClassifier.
-        hsgp_classifier: A configured (but not yet fitted) HSGPClassifier.
+        gp_classifier: A configured (but not yet fitted) classifier
+            (typically GPClassifier).
+        hsgp_classifier: A configured (but not yet fitted) classifier
+            (typically HSGPClassifier).
     """
 
     def __init__(
         self,
-        gp_classifier: GPClassifier,
-        hsgp_classifier: HSGPClassifier,
+        gp_classifier: BaseClassifier,
+        hsgp_classifier: BaseClassifier,
     ) -> None:
         self._gp = gp_classifier
         self._hsgp = hsgp_classifier
