@@ -1,0 +1,51 @@
+# Git
+.git
+.gitignore
+
+# Node (frontend build has its own context)
+frontend/node_modules
+frontend/dist
+
+# Python caches
+__pycache__
+*.py[cod]
+*.egg-info
+.eggs
+.venv
+venv
+env
+
+# Testing
+.pytest_cache
+.coverage
+htmlcov
+
+# IDE
+.vscode
+.idea
+*.swp
+*.swo
+
+# Environment files (secrets)
+.env
+*.env.local
+
+# Docker meta
+.docker
+.dockerignore
+docker-compose.yml
+
+# Docs and planning artifacts
+docs/
+CLAUDE.md
+PLAN.md
+*.md
+!sample-data/README.md
+
+# Uploads
+uploads/
+
+# Compiled STAN artifacts (rebuilt in Docker)
+backend/src/stan/*.hpp
+backend/src/stan/gp_bernoulli
+backend/src/stan/hsgp_bernoulli
