@@ -10,8 +10,8 @@ Designed to be called from the API layer without requiring a classifier
 instance — useful for inspecting stored ArviZ InferenceData.
 """
 
-import numpy as np
 import arviz as az
+import numpy as np
 from pydantic import BaseModel
 
 

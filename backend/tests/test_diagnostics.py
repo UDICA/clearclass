@@ -13,7 +13,6 @@ import pytest
 
 from src.inference.diagnostics import DiagnosticsSummary, extract_diagnostics
 
-
 # ---------------------------------------------------------------------------
 # Fixtures
 # ---------------------------------------------------------------------------

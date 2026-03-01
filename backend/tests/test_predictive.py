@@ -17,7 +17,6 @@ from src.inference.predictive import (
 )
 from src.models.base import PredictionResult
 
-
 # ---------------------------------------------------------------------------
 # Fixtures
 # ---------------------------------------------------------------------------
