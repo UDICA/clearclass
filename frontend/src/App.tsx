@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect, useMemo } from "react";
 import { Header } from "@/components/Layout/Header";
 import { Sidebar } from "@/components/Layout/Sidebar";
 import { Footer } from "@/components/Layout/Footer";
@@ -23,12 +23,17 @@ function App() {
   const [fitStarting, setFitStarting] = useState(false);
   const [fitStartError, setFitStartError] = useState<string | null>(null);
 
-  // Views unlock progressively based on what data is available
-  const enabledViews: Record<AppView, boolean> = {
-    upload: true,
-    fitting: uploadData !== null,
-    results: fitCompleted,
-  };
+  // Views unlock progressively based on what data is available.
+  // Memoized to avoid re-creating the object (and re-registering keyboard
+  // listeners / re-wrapping handleNavigate) on every render.
+  const enabledViews = useMemo<Record<AppView, boolean>>(
+    () => ({
+      upload: true,
+      fitting: uploadData !== null,
+      results: fitCompleted,
+    }),
+    [uploadData, fitCompleted],
+  );
 
   const handleNavigate = useCallback(
     (view: AppView) => {

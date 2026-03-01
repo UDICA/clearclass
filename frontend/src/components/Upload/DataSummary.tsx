@@ -46,8 +46,8 @@ export function DataSummary({
     Math.min(stats.class_balance, 1 - stats.class_balance) * 100
   ).toFixed(1);
 
-  // All possible target columns: the detected one plus any kept columns
-  // that could theoretically be binary targets.
+  // The backend auto-detects the binary target column during upload.
+  // We show it here for the user to confirm (not a multi-select).
   const targetOptions = [columns.target_column];
 
   return (

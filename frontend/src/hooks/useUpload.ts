@@ -8,8 +8,6 @@ export type UploadStatus = "idle" | "uploading" | "success" | "error";
 interface UseUploadReturn {
   /** Current upload status. */
   status: UploadStatus;
-  /** Upload response on success, null otherwise. */
-  data: UploadResponse | null;
   /** Error message on failure, null otherwise. */
   error: string | null;
   /** Upload a CSV file. */
@@ -26,18 +24,19 @@ interface UseUploadReturn {
  * Handles both CSV file uploads and demo data loading through the same
  * state machine: idle -> uploading -> success | error.
  *
+ * The hook does not store the upload response internally — the caller
+ * receives it via the {@link onSuccess} callback and owns the data.
+ *
  * @param onSuccess - Called with the upload response when upload succeeds.
  */
 export function useUpload(
   onSuccess?: (data: UploadResponse) => void,
 ): UseUploadReturn {
   const [status, setStatus] = useState<UploadStatus>("idle");
-  const [data, setData] = useState<UploadResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const handleSuccess = useCallback(
     (response: UploadResponse) => {
-      setData(response);
       setStatus("success");
       setError(null);
       onSuccess?.(response);
@@ -79,9 +78,8 @@ export function useUpload(
 
   const reset = useCallback(() => {
     setStatus("idle");
-    setData(null);
     setError(null);
   }, []);
 
-  return { status, data, error, upload, loadDemoData, reset };
+  return { status, error, upload, loadDemoData, reset };
 }
