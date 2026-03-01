@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useMemo } from "react";
 import * as d3 from "d3";
+import { styleAxis } from "@/utils/d3-helpers";
 import {
   Card,
   CardContent,
@@ -143,27 +144,11 @@ export function PopulationView({
     });
 
     // Axes
-    g.append("g")
+    const xAxisGroup = g
+      .append("g")
       .attr("transform", `translate(0,${innerHeight})`)
-      .call(d3.axisBottom(x).ticks(Math.min(filteredData.length, 20)))
-      .call((axis) =>
-        axis
-          .select(".domain")
-          .attr("stroke", "currentColor")
-          .attr("stroke-opacity", 0.3),
-      )
-      .call((axis) =>
-        axis
-          .selectAll(".tick line")
-          .attr("stroke", "currentColor")
-          .attr("stroke-opacity", 0.3),
-      )
-      .call((axis) =>
-        axis
-          .selectAll(".tick text")
-          .attr("fill", "currentColor")
-          .attr("font-size", "11px"),
-      );
+      .call(d3.axisBottom(x).ticks(Math.min(filteredData.length, 20)));
+    styleAxis(xAxisGroup);
 
     // X axis label
     g.append("text")
@@ -174,31 +159,13 @@ export function PopulationView({
       .attr("font-size", "12px")
       .text("Observation index");
 
-    g.append("g")
-      .call(
-        d3
-          .axisLeft(y)
-          .ticks(10)
-          .tickFormat((d) => d.toString()),
-      )
-      .call((axis) =>
-        axis
-          .select(".domain")
-          .attr("stroke", "currentColor")
-          .attr("stroke-opacity", 0.3),
-      )
-      .call((axis) =>
-        axis
-          .selectAll(".tick line")
-          .attr("stroke", "currentColor")
-          .attr("stroke-opacity", 0.3),
-      )
-      .call((axis) =>
-        axis
-          .selectAll(".tick text")
-          .attr("fill", "currentColor")
-          .attr("font-size", "11px"),
-      );
+    const yAxisGroup = g.append("g").call(
+      d3
+        .axisLeft(y)
+        .ticks(10)
+        .tickFormat((d) => d.toString()),
+    );
+    styleAxis(yAxisGroup);
 
     // Y axis label
     g.append("text")

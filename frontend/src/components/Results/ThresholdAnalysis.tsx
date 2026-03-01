@@ -9,6 +9,7 @@ import {
 import { Separator } from "@/components/ui/separator";
 import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
+import { MetricCard } from "@/components/Results/MetricCard";
 import type { ObservationPrediction } from "@/types";
 
 interface ThresholdAnalysisProps {
@@ -153,32 +154,5 @@ export function ThresholdAnalysis({ predictions }: ThresholdAnalysisProps) {
         </p>
       </CardContent>
     </Card>
-  );
-}
-
-/** Single metric card for the summary grid. */
-function MetricCard({
-  label,
-  value,
-  detail,
-  highlight = false,
-}: {
-  label: string;
-  value: string;
-  detail: string;
-  highlight?: boolean;
-}) {
-  return (
-    <div
-      className={`rounded-md border p-3 ${
-        highlight
-          ? "border-destructive/40 bg-destructive/5"
-          : "border-border"
-      }`}
-    >
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="text-lg font-semibold tabular-nums">{value}</p>
-      <p className="text-xs text-muted-foreground">{detail}</p>
-    </div>
   );
 }

@@ -1,5 +1,7 @@
 import { useRef, useEffect, useMemo } from "react";
 import * as d3 from "d3";
+import { styleAxis } from "@/utils/d3-helpers";
+import { MetricCard } from "@/components/Results/MetricCard";
 import {
   Card,
   CardContent,
@@ -101,32 +103,16 @@ export function ComparisonView({ comparison }: ComparisonViewProps) {
     });
 
     // Axes
-    g.append("g")
+    const xAxisGroup = g
+      .append("g")
       .attr("transform", `translate(0,${innerHeight})`)
       .call(
         d3
           .axisBottom(x)
           .ticks(10)
           .tickFormat((d) => d.toString()),
-      )
-      .call((axis) =>
-        axis
-          .select(".domain")
-          .attr("stroke", "currentColor")
-          .attr("stroke-opacity", 0.3),
-      )
-      .call((axis) =>
-        axis
-          .selectAll(".tick line")
-          .attr("stroke", "currentColor")
-          .attr("stroke-opacity", 0.3),
-      )
-      .call((axis) =>
-        axis
-          .selectAll(".tick text")
-          .attr("fill", "currentColor")
-          .attr("font-size", "11px"),
       );
+    styleAxis(xAxisGroup);
 
     // X axis label
     g.append("text")
@@ -137,31 +123,13 @@ export function ComparisonView({ comparison }: ComparisonViewProps) {
       .attr("font-size", "12px")
       .text("Full GP posterior mean");
 
-    g.append("g")
-      .call(
-        d3
-          .axisLeft(y)
-          .ticks(10)
-          .tickFormat((d) => d.toString()),
-      )
-      .call((axis) =>
-        axis
-          .select(".domain")
-          .attr("stroke", "currentColor")
-          .attr("stroke-opacity", 0.3),
-      )
-      .call((axis) =>
-        axis
-          .selectAll(".tick line")
-          .attr("stroke", "currentColor")
-          .attr("stroke-opacity", 0.3),
-      )
-      .call((axis) =>
-        axis
-          .selectAll(".tick text")
-          .attr("fill", "currentColor")
-          .attr("font-size", "11px"),
-      );
+    const yAxisGroup = g.append("g").call(
+      d3
+        .axisLeft(y)
+        .ticks(10)
+        .tickFormat((d) => d.toString()),
+    );
+    styleAxis(yAxisGroup);
 
     // Y axis label
     g.append("text")
@@ -192,17 +160,17 @@ export function ComparisonView({ comparison }: ComparisonViewProps) {
           <MetricCard
             label="RMSE (posterior means)"
             value={metrics.rmse_posterior_means.toFixed(4)}
-            description="Root mean squared error between full GP and HSGP posterior means"
+            detail="Root mean squared error between full GP and HSGP posterior means"
           />
           <MetricCard
             label="Mean CI overlap"
             value={`${(metrics.mean_ci_overlap * 100).toFixed(1)}%`}
-            description="Average overlap between 95% credible intervals"
+            detail="Average overlap between 95% credible intervals"
           />
           <MetricCard
             label="Mean absolute diff"
             value={metrics.mean_absolute_diff.toFixed(4)}
-            description="Average absolute difference in posterior means"
+            detail="Average absolute difference in posterior means"
           />
         </div>
 
@@ -229,24 +197,5 @@ export function ComparisonView({ comparison }: ComparisonViewProps) {
         </div>
       </CardContent>
     </Card>
-  );
-}
-
-/** Metric summary card. */
-function MetricCard({
-  label,
-  value,
-  description,
-}: {
-  label: string;
-  value: string;
-  description: string;
-}) {
-  return (
-    <div className="rounded-md border border-border p-3">
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="text-lg font-semibold tabular-nums">{value}</p>
-      <p className="mt-1 text-xs text-muted-foreground">{description}</p>
-    </div>
   );
 }

@@ -43,14 +43,8 @@ export function ResultsDashboard({
 }: ResultsDashboardProps) {
   const isComparison = methodUsed === "comparison";
 
-  const {
-    predictions,
-    // diagnostics not displayed here — ChainDiagnostics is in the Fitting view
-    featureRelevance,
-    comparison,
-    isLoading,
-    error,
-  } = useResults(jobId, isComparison);
+  const { predictions, featureRelevance, comparison, isLoading, error } =
+    useResults(jobId, isComparison);
 
   // Combine train + test predictions into a single flat array
   const allPredictions = useMemo<ObservationPrediction[]>(() => {

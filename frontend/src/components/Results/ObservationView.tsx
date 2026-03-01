@@ -1,5 +1,7 @@
 import { useState, useRef, useEffect, useMemo } from "react";
 import * as d3 from "d3";
+import { styleAxis } from "@/utils/d3-helpers";
+import { MetricCard } from "@/components/Results/MetricCard";
 import {
   Card,
   CardContent,
@@ -165,24 +167,26 @@ export function ObservationView({ predictions }: ObservationViewProps) {
         .text(item.label);
     });
 
-    // Mean dot legend
+    // Mean dot legend — positioned after the CI legend items
+    const meanLegendX = legendItems.length * 100 + 10;
     g.append("circle")
-      .attr("cx", 307)
+      .attr("cx", meanLegendX)
       .attr("cy", legendY)
       .attr("r", 4)
       .attr("fill", "var(--color-primary)");
 
     g.append("text")
-      .attr("x", 315)
+      .attr("x", meanLegendX + 8)
       .attr("y", legendY + 3)
       .attr("fill", "currentColor")
       .attr("font-size", "11px")
       .text("Mean");
 
     // Median line legend
+    const medianLegendX = meanLegendX + 55;
     g.append("line")
-      .attr("x1", 360)
-      .attr("x2", 374)
+      .attr("x1", medianLegendX)
+      .attr("x2", medianLegendX + 14)
       .attr("y1", legendY)
       .attr("y2", legendY)
       .attr("stroke", "var(--color-primary)")
@@ -190,24 +194,23 @@ export function ObservationView({ predictions }: ObservationViewProps) {
       .attr("stroke-dasharray", "3,3");
 
     g.append("text")
-      .attr("x", 378)
+      .attr("x", medianLegendX + 18)
       .attr("y", legendY + 3)
       .attr("fill", "currentColor")
       .attr("font-size", "11px")
       .text("Median");
 
     // X axis
-    g.append("g")
+    const xAxisGroup = g
+      .append("g")
       .attr("transform", `translate(0,${innerHeight})`)
       .call(
         d3
           .axisBottom(x)
           .ticks(10)
           .tickFormat((d) => d.toString()),
-      )
-      .call((axis) => axis.select(".domain").attr("stroke", "currentColor").attr("stroke-opacity", 0.3))
-      .call((axis) => axis.selectAll(".tick line").attr("stroke", "currentColor").attr("stroke-opacity", 0.3))
-      .call((axis) => axis.selectAll(".tick text").attr("fill", "currentColor").attr("font-size", "11px"));
+      );
+    styleAxis(xAxisGroup);
 
     // X axis label
     g.append("text")
@@ -303,19 +306,19 @@ export function ObservationView({ predictions }: ObservationViewProps) {
 
             {/* Numerical summary */}
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <StatCell
+              <MetricCard
                 label="Posterior mean"
                 value={observation.posterior_mean.toFixed(4)}
               />
-              <StatCell
+              <MetricCard
                 label="Posterior median"
                 value={observation.posterior_median.toFixed(4)}
               />
-              <StatCell
+              <MetricCard
                 label="95% CI"
                 value={`[${observation.ci_95_lower.toFixed(3)}, ${observation.ci_95_upper.toFixed(3)}]`}
               />
-              <StatCell
+              <MetricCard
                 label="CI width"
                 value={(
                   observation.ci_95_upper - observation.ci_95_lower
@@ -326,15 +329,5 @@ export function ObservationView({ predictions }: ObservationViewProps) {
         )}
       </CardContent>
     </Card>
-  );
-}
-
-/** Small stat display cell. */
-function StatCell({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-md border border-border p-3">
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="text-sm font-semibold tabular-nums">{value}</p>
-    </div>
   );
 }

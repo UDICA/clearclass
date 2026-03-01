@@ -1,5 +1,6 @@
 import { useRef, useEffect, useMemo } from "react";
 import * as d3 from "d3";
+import { styleAxis } from "@/utils/d3-helpers";
 import {
   Card,
   CardContent,
@@ -125,27 +126,11 @@ export function FeatureRelevance({ features }: FeatureRelevanceProps) {
     });
 
     // X axis
-    g.append("g")
+    const xAxisGroup = g
+      .append("g")
       .attr("transform", `translate(0,${innerHeight})`)
-      .call(d3.axisBottom(x).ticks(6))
-      .call((axis) =>
-        axis
-          .select(".domain")
-          .attr("stroke", "currentColor")
-          .attr("stroke-opacity", 0.3),
-      )
-      .call((axis) =>
-        axis
-          .selectAll(".tick line")
-          .attr("stroke", "currentColor")
-          .attr("stroke-opacity", 0.3),
-      )
-      .call((axis) =>
-        axis
-          .selectAll(".tick text")
-          .attr("fill", "currentColor")
-          .attr("font-size", "11px"),
-      );
+      .call(d3.axisBottom(x).ticks(6));
+    styleAxis(xAxisGroup);
 
     // X axis label
     g.append("text")
