@@ -105,10 +105,18 @@ def _flatten_diagnostic_dataset(dataset: object) -> dict[str, float]:
         if values.ndim == 0:
             # Scalar parameter
             result[var_name] = float(values)
-        else:
+        elif values.ndim == 1:
             # Vector parameter — expand each element
             for idx in range(values.shape[0]):
                 result[f"{var_name}[{idx}]"] = float(values[idx])
+        else:
+            # Multi-dimensional parameter (e.g., beta in HSGP is M x D).
+            # Flatten with comma-separated indices.
+            flat = values.flatten()
+            for flat_idx in range(flat.size):
+                multi_idx = np.unravel_index(flat_idx, values.shape)
+                idx_str = ",".join(str(i) for i in multi_idx)
+                result[f"{var_name}[{idx_str}]"] = float(flat[flat_idx])
 
     return result
 
