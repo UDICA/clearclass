@@ -16,8 +16,8 @@ import type { JobStatus } from "@/types";
 interface FittingStatusProps {
   /** The ID of the fitting job to monitor. */
   jobId: string | null;
-  /** Called when the fitting job completes successfully. */
-  onFitComplete: () => void;
+  /** Called when the fitting job completes successfully, with the method used. */
+  onFitComplete: (method: string | null) => void;
 }
 
 /** Map job status values to human-readable labels. */

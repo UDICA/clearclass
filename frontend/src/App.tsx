@@ -4,6 +4,7 @@ import { Sidebar } from "@/components/Layout/Sidebar";
 import { Footer } from "@/components/Layout/Footer";
 import { UploadView } from "@/components/Upload/UploadView";
 import { FittingStatus } from "@/components/Fitting/FittingStatus";
+import { ResultsDashboard } from "@/components/Results/ResultsDashboard";
 import type { AppView, FitRequest, UploadResponse } from "@/types";
 import { startFitting } from "@/services/api";
 
@@ -21,6 +22,7 @@ function App() {
   const [uploadData, setUploadData] = useState<UploadResponse | null>(null);
   const [jobId, setJobId] = useState<string | null>(null);
   const [fitCompleted, setFitCompleted] = useState(false);
+  const [methodUsed, setMethodUsed] = useState<string | null>(null);
   const [fitStarting, setFitStarting] = useState(false);
   const [fitStartError, setFitStartError] = useState<string | null>(null);
 
@@ -51,6 +53,7 @@ function App() {
     // Reset fit state when new data is uploaded
     setJobId(null);
     setFitCompleted(false);
+    setMethodUsed(null);
     setFitStartError(null);
   }, []);
 
@@ -72,8 +75,9 @@ function App() {
   }, []);
 
   /** Called when fitting job completes. Unlocks results view. */
-  const handleFitComplete = useCallback(() => {
+  const handleFitComplete = useCallback((method: string | null) => {
     setFitCompleted(true);
+    setMethodUsed(method);
     setCurrentView("results");
   }, []);
 
@@ -124,27 +128,15 @@ function App() {
               onFitComplete={handleFitComplete}
             />
           )}
-          {currentView === "results" && (
-            <ResultsPlaceholder jobId={jobId} />
+          {currentView === "results" && jobId && (
+            <ResultsDashboard
+              jobId={jobId}
+              methodUsed={methodUsed ?? "full_gp"}
+            />
           )}
         </main>
       </div>
       <Footer />
-    </div>
-  );
-}
-
-// --- Placeholder components (replaced in later phases) ---
-
-function ResultsPlaceholder({ jobId }: { jobId: string | null }) {
-  return (
-    <div className="space-y-4">
-      <h2 className="text-lg font-semibold">Results</h2>
-      <p className="text-sm text-muted-foreground">
-        {jobId
-          ? `Viewing results for job ${jobId}`
-          : "No results available."}
-      </p>
     </div>
   );
 }

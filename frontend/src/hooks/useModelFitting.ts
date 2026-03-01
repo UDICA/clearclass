@@ -35,7 +35,7 @@ interface UseModelFittingReturn {
  */
 export function useModelFitting(
   jobId: string | null,
-  onComplete?: () => void,
+  onComplete?: (method: string | null) => void,
 ): UseModelFittingReturn {
   const [status, setStatus] = useState<JobStatus | null>(null);
   const [progress, setProgress] = useState("");
@@ -91,7 +91,7 @@ export function useModelFitting(
           }
 
           if (data.status === "completed") {
-            onCompleteRef.current?.();
+            onCompleteRef.current?.(data.method_used);
           }
         }
       } catch (err) {
