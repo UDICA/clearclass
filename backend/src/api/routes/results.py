@@ -16,50 +16,15 @@ from src.api.schemas import (
     DiagnosticsResponse,
     FeatureLengthScale,
     FeatureRelevanceResponse,
-    JobStatus,
     ObservationPrediction,
     PredictionResponse,
 )
+from src.api.routes import get_completed_job
 from src.inference.feature_relevance import rank_features
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["results"])
-
-
-def _get_completed_job(job_id: str) -> dict:
-    """Retrieve a job and verify it exists and is completed.
-
-    Args:
-        job_id: The job identifier.
-
-    Returns:
-        The job dict.
-
-    Raises:
-        HTTPException: 404 if job not found, 409 if not yet completed.
-    """
-    from src.api.app import _jobs
-
-    if job_id not in _jobs:
-        raise HTTPException(status_code=404, detail=f"Job '{job_id}' not found.")
-
-    job = _jobs[job_id]
-
-    if job["status"] == JobStatus.failed:
-        raise HTTPException(
-            status_code=409,
-            detail=f"Job '{job_id}' failed: {job.get('error', 'Unknown error')}",
-        )
-
-    if job["status"] != JobStatus.completed:
-        raise HTTPException(
-            status_code=409,
-            detail=f"Job '{job_id}' is not ready (status: {job['status'].value}). "
-            "Poll /api/fit/{job_id}/status until completed.",
-        )
-
-    return job
 
 
 def _build_observation_predictions(
@@ -160,7 +125,7 @@ async def get_predictions(job_id: str) -> PredictionResponse:
     Returns:
         Predictions for all train and test observations.
     """
-    job = _get_completed_job(job_id)
+    job = get_completed_job(job_id)
     return _build_prediction_response(
         job_id=job_id,
         method=job["method_used"],
@@ -178,7 +143,7 @@ async def get_diagnostics(job_id: str) -> DiagnosticsResponse:
     Returns:
         Diagnostics including Rhat, ESS, divergences, and warnings.
     """
-    job = _get_completed_job(job_id)
+    job = get_completed_job(job_id)
     diag = job["diagnostics"]
 
     return DiagnosticsResponse(
@@ -208,7 +173,7 @@ async def get_feature_relevance(job_id: str) -> FeatureRelevanceResponse:
     Returns:
         Per-feature length-scale posteriors sorted by relevance.
     """
-    job = _get_completed_job(job_id)
+    job = get_completed_job(job_id)
     relevance = job["feature_relevance"]
     ranking = rank_features(relevance)
 
@@ -251,7 +216,7 @@ async def get_comparison(job_id: str) -> ComparisonResponse:
     Returns:
         Comparison metrics and predictions from both models.
     """
-    job = _get_completed_job(job_id)
+    job = get_completed_job(job_id)
 
     if job["method_used"] != "comparison" or job.get("comparison_result") is None:
         raise HTTPException(

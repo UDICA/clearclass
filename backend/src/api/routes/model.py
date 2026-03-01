@@ -10,6 +10,7 @@ import logging
 import threading
 import uuid
 
+import numpy as np
 from fastapi import APIRouter, HTTPException
 
 from src.api.schemas import FitMethod, FitRequest, FitStatusResponse, JobStatus
@@ -18,7 +19,7 @@ from src.data.preprocessing import preprocess
 from src.inference.diagnostics import extract_diagnostics
 from src.inference.feature_relevance import extract_length_scales
 from src.models.base import FitResult
-from src.models.comparison import ComparisonResult, ComparisonRunner
+from src.models.comparison import ComparisonResult
 from src.models.gp_classifier import GPClassifier
 from src.models.hsgp_classifier import HSGPClassifier
 
@@ -292,26 +293,80 @@ def _run_comparison(
         m_basis=settings.hsgp_basis_functions,
     )
 
-    runner = ComparisonRunner(gp_classifier=gp, hsgp_classifier=hsgp)
-    comparison: ComparisonResult = runner.compare(
+    # Fit GP first to capture its FitResult for diagnostics
+    job["progress"] = "Running comparison: fitting full GP"
+    gp_fit: FitResult = gp.fit(
         X_train=split.X_train,
         y_train=split.y_train,
         X_test=split.X_test,
     )
 
+    job["progress"] = "Running comparison: fitting HSGP"
+    hsgp.fit(
+        X_train=split.X_train,
+        y_train=split.y_train,
+        X_test=split.X_test,
+    )
+
+    # Build comparison result from the fitted classifiers
+    gp_train = gp.predict_train()
+    gp_test = gp.predict_test()
+    hsgp_train = hsgp.predict_train()
+    hsgp_test = hsgp.predict_test()
+
+    gp_means = np.array(gp_train.posterior_mean)
+    hsgp_means = np.array(hsgp_train.posterior_mean)
+    rmse = float(np.sqrt(np.mean((gp_means - hsgp_means) ** 2)))
+    mean_abs_diff = float(np.mean(np.abs(gp_means - hsgp_means)))
+
+    # Per-observation CI overlap
+    gp_ci_lower = np.array(gp_train.ci_95_lower)
+    gp_ci_upper = np.array(gp_train.ci_95_upper)
+    hsgp_ci_lower = np.array(hsgp_train.ci_95_lower)
+    hsgp_ci_upper = np.array(hsgp_train.ci_95_upper)
+
+    per_obs = []
+    ci_overlaps = []
+    for i in range(len(gp_means)):
+        inter_lo = max(gp_ci_lower[i], hsgp_ci_lower[i])
+        inter_hi = min(gp_ci_upper[i], hsgp_ci_upper[i])
+        inter_len = max(0.0, inter_hi - inter_lo)
+        union_lo = min(gp_ci_lower[i], hsgp_ci_lower[i])
+        union_hi = max(gp_ci_upper[i], hsgp_ci_upper[i])
+        union_len = union_hi - union_lo
+        overlap = 1.0 if union_len <= 0.0 else inter_len / union_len
+        ci_overlaps.append(overlap)
+        per_obs.append({
+            "observation_index": i,
+            "gp_posterior_mean": float(gp_means[i]),
+            "hsgp_posterior_mean": float(hsgp_means[i]),
+            "absolute_diff": float(abs(gp_means[i] - hsgp_means[i])),
+            "ci_95_overlap": overlap,
+        })
+
+    comparison = ComparisonResult(
+        gp_predictions=gp_train,
+        hsgp_predictions=hsgp_train,
+        gp_predictions_test=gp_test,
+        hsgp_predictions_test=hsgp_test,
+        rmse_posterior_means=rmse,
+        mean_ci_overlap=float(np.mean(ci_overlaps)),
+        mean_absolute_diff=mean_abs_diff,
+        per_observation=per_obs,
+    )
+
     job["comparison_result"] = comparison
 
     # Use the GP results as the primary predictions for the results endpoints
-    job["train_predictions"] = comparison.gp_predictions
-    job["test_predictions"] = comparison.gp_predictions_test
-    job["fit_time_seconds"] = 0.0  # Comparison doesn't track individual times
-    job["n_chains"] = settings.mcmc_chains
-    job["n_samples_per_chain"] = settings.mcmc_samples
+    job["train_predictions"] = gp_train
+    job["test_predictions"] = gp_test
+    job["fit_time_seconds"] = gp_fit.fit_time_seconds
+    job["n_chains"] = gp_fit.n_chains
+    job["n_samples_per_chain"] = gp_fit.n_samples_per_chain
 
-    # Extract diagnostics from the GP model (the reference model)
-    # For comparison mode, the GP classifier has the inference_data
-    job["diagnostics"] = extract_diagnostics(gp._inference_data)
+    # Use the GP's FitResult.inference_data (public API, not private attribute)
+    job["diagnostics"] = extract_diagnostics(gp_fit.inference_data)
     job["feature_relevance"] = extract_length_scales(
-        gp._inference_data, feature_names
+        gp_fit.inference_data, feature_names
     )
     job["warnings"] = job["diagnostics"].warnings

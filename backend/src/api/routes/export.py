@@ -7,48 +7,15 @@ or pandas), and markdown for a human-readable model summary.
 
 import logging
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 
-from src.api.schemas import ExportResponse, JobStatus
+from src.api.routes import get_completed_job
+from src.api.schemas import ExportResponse
 from src.utils.export import generate_csv_export, generate_markdown_export
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["export"])
-
-
-def _get_completed_job(job_id: str) -> dict:
-    """Retrieve a job and verify it exists and is completed.
-
-    Args:
-        job_id: The job identifier.
-
-    Returns:
-        The job dict.
-
-    Raises:
-        HTTPException: 404 if job not found, 409 if not yet completed.
-    """
-    from src.api.app import _jobs
-
-    if job_id not in _jobs:
-        raise HTTPException(status_code=404, detail=f"Job '{job_id}' not found.")
-
-    job = _jobs[job_id]
-
-    if job["status"] == JobStatus.failed:
-        raise HTTPException(
-            status_code=409,
-            detail=f"Job '{job_id}' failed: {job.get('error', 'Unknown error')}",
-        )
-
-    if job["status"] != JobStatus.completed:
-        raise HTTPException(
-            status_code=409,
-            detail=f"Job '{job_id}' is not ready (status: {job['status'].value}).",
-        )
-
-    return job
 
 
 @router.get("/export/{job_id}/csv", response_model=ExportResponse)
@@ -65,7 +32,7 @@ async def export_csv(job_id: str) -> ExportResponse:
     Returns:
         ExportResponse with CSV content.
     """
-    job = _get_completed_job(job_id)
+    job = get_completed_job(job_id)
 
     csv_content = generate_csv_export(
         train_predictions=job["train_predictions"],
@@ -96,7 +63,7 @@ async def export_markdown(job_id: str) -> ExportResponse:
     Returns:
         ExportResponse with markdown content.
     """
-    job = _get_completed_job(job_id)
+    job = get_completed_job(job_id)
 
     md_content = generate_markdown_export(
         method=job["method_used"],
