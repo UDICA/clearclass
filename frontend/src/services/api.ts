@@ -14,6 +14,7 @@ import type {
   FeatureRelevanceResponse,
   ComparisonResponse,
   ExportResponse,
+  PosteriorSamplesResponse,
 } from "@/types";
 
 const BASE_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
@@ -115,6 +116,17 @@ export async function getComparison(
     `${BASE_URL}/api/results/${jobId}/comparison`,
   );
   return handleResponse<ComparisonResponse>(response);
+}
+
+/** Get raw posterior samples for a single observation. */
+export async function getPosteriorSamples(
+  jobId: string,
+  obsIndex: number,
+): Promise<PosteriorSamplesResponse> {
+  const response = await fetch(
+    `${BASE_URL}/api/results/${jobId}/posterior-samples/${obsIndex}`,
+  );
+  return handleResponse<PosteriorSamplesResponse>(response);
 }
 
 // --- Export ---

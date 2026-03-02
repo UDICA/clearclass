@@ -152,6 +152,17 @@ export interface ExportResponse {
   filename: string;
 }
 
+// --- Posterior Samples ---
+
+/** Raw posterior samples for a single observation's P(y=1|x). */
+export interface PosteriorSamplesResponse {
+  job_id: string;
+  obs_index: number;
+  split: string;
+  samples: number[];
+  n_samples: number;
+}
+
 // --- App-level types (not from backend) ---
 
 /** Navigation view within the application. */
