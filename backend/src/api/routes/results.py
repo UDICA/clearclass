@@ -8,6 +8,7 @@ job does not exist.
 
 import logging
 
+import numpy as np
 from fastapi import APIRouter, HTTPException
 
 from src.api.schemas import (
@@ -17,6 +18,7 @@ from src.api.schemas import (
     FeatureLengthScale,
     FeatureRelevanceResponse,
     ObservationPrediction,
+    PosteriorSamplesResponse,
     PredictionResponse,
 )
 from src.api.routes import get_completed_job
@@ -250,4 +252,64 @@ async def get_comparison(job_id: str) -> ComparisonResponse:
         ),
         gp_predictions=gp_response,
         hsgp_predictions=hsgp_response,
+    )
+
+
+@router.get(
+    "/results/{job_id}/posterior-samples/{obs_index}",
+    response_model=PosteriorSamplesResponse,
+)
+async def get_posterior_samples(job_id: str, obs_index: int) -> PosteriorSamplesResponse:
+    """Get the full posterior predictive samples for a single observation.
+
+    Looks up the observation by its original row index in the dataset.
+    Searches train indices first, then test indices.
+
+    Args:
+        job_id: The fitting job identifier.
+        obs_index: Original row index of the observation in the dataset.
+
+    Returns:
+        Posterior samples for P(y=1|x) at this observation.
+
+    Raises:
+        HTTPException: 404 if job or observation not found, 409 if job not completed.
+    """
+    job = get_completed_job(job_id)
+
+    train_indices = job.get("train_indices", [])
+    test_indices = job.get("test_indices", [])
+
+    # Search train set first
+    if obs_index in train_indices:
+        pos = train_indices.index(obs_index)
+        prediction_result = job["train_predictions"]
+        split = "train"
+    elif obs_index in test_indices:
+        pos = test_indices.index(obs_index)
+        prediction_result = job["test_predictions"]
+        split = "test"
+    else:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Observation index {obs_index} not found in job '{job_id}'. "
+            f"This job has {len(train_indices)} train and "
+            f"{len(test_indices)} test observations.",
+        )
+
+    samples_array = prediction_result.posterior_samples
+    if not isinstance(samples_array, np.ndarray):
+        raise HTTPException(
+            status_code=500,
+            detail="Posterior samples are not available for this job.",
+        )
+
+    samples = samples_array[:, pos].tolist()
+
+    return PosteriorSamplesResponse(
+        job_id=job_id,
+        obs_index=obs_index,
+        split=split,
+        samples=samples,
+        n_samples=len(samples),
     )

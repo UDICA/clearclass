@@ -362,6 +362,76 @@ class TestResults:
         response = await client.get("/api/results/nonexistent/predictions")
         assert response.status_code == 404
 
+    async def test_posterior_samples_train_obs(
+        self, client: AsyncClient, valid_csv_bytes: bytes
+    ):
+        """Posterior samples for a train observation returns correct data."""
+        job_id = await self._setup_completed_job(client, valid_csv_bytes)
+
+        # obs_index 0 is in train_indices (0..39)
+        response = await client.get(f"/api/results/{job_id}/posterior-samples/0")
+        assert response.status_code == 200
+        body = response.json()
+        assert body["job_id"] == job_id
+        assert body["obs_index"] == 0
+        assert body["split"] == "train"
+        assert body["n_samples"] == 100  # mock uses 100 samples
+        assert len(body["samples"]) == 100
+        assert all(isinstance(s, float) for s in body["samples"])
+
+    async def test_posterior_samples_test_obs(
+        self, client: AsyncClient, valid_csv_bytes: bytes
+    ):
+        """Posterior samples for a test observation returns correct data."""
+        job_id = await self._setup_completed_job(client, valid_csv_bytes)
+
+        # obs_index 40 is in test_indices (40..49)
+        response = await client.get(f"/api/results/{job_id}/posterior-samples/40")
+        assert response.status_code == 200
+        body = response.json()
+        assert body["obs_index"] == 40
+        assert body["split"] == "test"
+        assert body["n_samples"] == 100
+
+    async def test_posterior_samples_not_found_obs(
+        self, client: AsyncClient, valid_csv_bytes: bytes
+    ):
+        """Posterior samples for a nonexistent observation returns 404."""
+        job_id = await self._setup_completed_job(client, valid_csv_bytes)
+
+        # obs_index 999 is neither in train (0..39) nor test (40..49)
+        response = await client.get(f"/api/results/{job_id}/posterior-samples/999")
+        assert response.status_code == 404
+
+    async def test_posterior_samples_not_ready(
+        self, client: AsyncClient, valid_csv_bytes: bytes
+    ):
+        """Posterior samples before fitting completes returns 409."""
+        upload_resp = await client.post(
+            "/api/upload",
+            files={"file": ("test.csv", valid_csv_bytes, "text/csv")},
+            data={"target_column": "target"},
+        )
+        dataset_id = upload_resp.json()["dataset_id"]
+
+        with patch("src.api.routes.model._run_fitting_job"):
+            fit_resp = await client.post(
+                "/api/fit",
+                json={
+                    "dataset_id": dataset_id,
+                    "target_column": "target",
+                },
+            )
+        job_id = fit_resp.json()["job_id"]
+
+        response = await client.get(f"/api/results/{job_id}/posterior-samples/0")
+        assert response.status_code == 409
+
+    async def test_posterior_samples_nonexistent_job(self, client: AsyncClient):
+        """Posterior samples for a nonexistent job returns 404."""
+        response = await client.get("/api/results/nonexistent/posterior-samples/0")
+        assert response.status_code == 404
+
 
 class TestDemo:
     """Tests for the demo endpoint."""

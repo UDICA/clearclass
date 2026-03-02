@@ -196,6 +196,28 @@ class PredictionResponse(BaseModel):
     n_boundary_straddle: int
 
 
+class PosteriorSamplesResponse(BaseModel):
+    """Full posterior samples for a single observation.
+
+    Used by the frontend to render a histogram or density plot of
+    P(y=1|x) for one selected observation. The samples come directly
+    from the MCMC posterior predictive distribution.
+
+    Attributes:
+        job_id: ID of the fitting job.
+        obs_index: Original row index of the observation.
+        split: Whether this observation is in the train or test set.
+        samples: Posterior predictive samples for P(y=1|x).
+        n_samples: Number of posterior samples returned.
+    """
+
+    job_id: str
+    obs_index: int
+    split: str
+    samples: list[float]
+    n_samples: int
+
+
 # --- Diagnostics ---
 
 
