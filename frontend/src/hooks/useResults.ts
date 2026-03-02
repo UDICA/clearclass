@@ -58,6 +58,9 @@ export function useResults(
       return;
     }
 
+    // Capture as non-null for use inside the closure
+    const currentJobId = jobId;
+
     let cancelled = false;
 
     async function fetchAll() {
@@ -71,9 +74,9 @@ export function useResults(
           Promise<FeatureRelevanceResponse>,
           Promise<ComparisonResponse | null>,
         ] = [
-          getPredictions(jobId),
-          getFeatureRelevance(jobId),
-          isComparison ? getComparison(jobId) : Promise.resolve(null),
+          getPredictions(currentJobId),
+          getFeatureRelevance(currentJobId),
+          isComparison ? getComparison(currentJobId) : Promise.resolve(null),
         ];
 
         const [pred, feat, comp] = await Promise.all(requests);

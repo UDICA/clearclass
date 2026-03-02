@@ -25,7 +25,7 @@ No API keys. No LLM. Pure Bayesian inference.
 ```bash
 git clone https://github.com/your-username/clearclass.git
 cd clearclass
-docker-compose up
+docker compose up
 ```
 
 Open [http://localhost:3000](http://localhost:3000) and click **Load Demo Data** to start exploring with the sample churn dataset. No configuration needed — the demo runs out of the box.

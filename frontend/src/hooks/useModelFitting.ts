@@ -70,6 +70,9 @@ export function useModelFitting(
       return;
     }
 
+    // Capture as non-null for use inside the closure
+    const currentJobId = jobId;
+
     let intervalId: ReturnType<typeof setInterval> | null = null;
     let cancelled = false;
 
@@ -77,7 +80,7 @@ export function useModelFitting(
       if (cancelled) return;
 
       try {
-        const data = await getFitStatus(jobId);
+        const data = await getFitStatus(currentJobId);
         if (cancelled) return;
 
         applyStatus(data);
