@@ -14,7 +14,14 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { Badge } from "@/components/ui/badge";
+import { Info } from "lucide-react";
 import type { ObservationPrediction } from "@/types";
 
 interface UncertaintyExplorerProps {
@@ -30,6 +37,51 @@ interface UncertaintyRow extends ObservationPrediction {
 }
 
 const columnHelper = createColumnHelper<UncertaintyRow>();
+
+/** Descriptions shown in info-icon tooltips on column headers. */
+const COLUMN_DESCRIPTIONS: Record<string, string> = {
+  index:
+    "Original row number from the uploaded CSV file (zero-indexed).",
+  true_label:
+    "Actual class label (0 or 1) from the dataset.",
+  split:
+    "Whether this observation was in the training set or held out for testing.",
+  posterior_mean:
+    "Average of the posterior predictive distribution P(y=1|x). The model's best point estimate.",
+  ci_95_lower:
+    "Lower bound of the 95% credible interval.",
+  ci_95_upper:
+    "Upper bound of the 95% credible interval.",
+  ci_width:
+    "Width of the 95% credible interval (upper \u2212 lower). Wider = more uncertainty.",
+  high_uncertainty:
+    "Flagged when 95% CI width exceeds 0.4.",
+  boundary_straddle:
+    "Flagged when 95% CI straddles the 0.5 decision boundary.",
+};
+
+/** Column header text with an info-icon tooltip explaining the column. */
+function ColumnHeader({ label, columnId }: { label: string; columnId: string }) {
+  const description = COLUMN_DESCRIPTIONS[columnId];
+  if (!description) return <>{label}</>;
+
+  return (
+    <span className="inline-flex items-center gap-1">
+      {label}
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Info
+            className="inline-block h-3.5 w-3.5 shrink-0 text-muted-foreground"
+            aria-label={`Info: ${label}`}
+          />
+        </TooltipTrigger>
+        <TooltipContent side="top" className="max-w-[240px]">
+          {description}
+        </TooltipContent>
+      </Tooltip>
+    </span>
+  );
+}
 
 /**
  * Sortable data table ranking observations by uncertainty.
@@ -58,12 +110,12 @@ export function UncertaintyExplorer({
   const columns = useMemo(
     () => [
       columnHelper.accessor("index", {
-        header: "Index",
+        header: () => <ColumnHeader label="Index" columnId="index" />,
         cell: (info) => info.getValue(),
         size: 70,
       }),
       columnHelper.accessor("true_label", {
-        header: "True label",
+        header: () => <ColumnHeader label="True label" columnId="true_label" />,
         cell: (info) => {
           const val = info.getValue();
           return val !== null ? val : "--";
@@ -71,49 +123,49 @@ export function UncertaintyExplorer({
         size: 90,
       }),
       columnHelper.accessor("split", {
-        header: "Split",
+        header: () => <ColumnHeader label="Split" columnId="split" />,
         cell: (info) => info.getValue(),
         size: 70,
       }),
       columnHelper.accessor("posterior_mean", {
-        header: "Post. mean",
+        header: () => <ColumnHeader label="Post. mean" columnId="posterior_mean" />,
+        cell: (info) => info.getValue().toFixed(4),
+        size: 110,
+      }),
+      columnHelper.accessor("ci_95_lower", {
+        header: () => <ColumnHeader label="95% CI lower" columnId="ci_95_lower" />,
+        cell: (info) => info.getValue().toFixed(4),
+        size: 120,
+      }),
+      columnHelper.accessor("ci_95_upper", {
+        header: () => <ColumnHeader label="95% CI upper" columnId="ci_95_upper" />,
+        cell: (info) => info.getValue().toFixed(4),
+        size: 120,
+      }),
+      columnHelper.accessor("ci_width", {
+        header: () => <ColumnHeader label="CI width" columnId="ci_width" />,
         cell: (info) => info.getValue().toFixed(4),
         size: 100,
       }),
-      columnHelper.accessor("ci_95_lower", {
-        header: "95% CI lower",
-        cell: (info) => info.getValue().toFixed(4),
-        size: 110,
-      }),
-      columnHelper.accessor("ci_95_upper", {
-        header: "95% CI upper",
-        cell: (info) => info.getValue().toFixed(4),
-        size: 110,
-      }),
-      columnHelper.accessor("ci_width", {
-        header: "CI width",
-        cell: (info) => info.getValue().toFixed(4),
-        size: 90,
-      }),
       columnHelper.accessor("high_uncertainty", {
-        header: "High unc.",
+        header: () => <ColumnHeader label="High unc." columnId="high_uncertainty" />,
         cell: (info) =>
           info.getValue() ? (
             <Badge variant="destructive">Yes</Badge>
           ) : (
             <span className="text-muted-foreground">No</span>
           ),
-        size: 90,
+        size: 100,
       }),
       columnHelper.accessor("boundary_straddle", {
-        header: "Boundary",
+        header: () => <ColumnHeader label="Boundary" columnId="boundary_straddle" />,
         cell: (info) =>
           info.getValue() ? (
             <Badge variant="destructive">Yes</Badge>
           ) : (
             <span className="text-muted-foreground">No</span>
           ),
-        size: 90,
+        size: 100,
       }),
     ],
     [],
@@ -129,13 +181,14 @@ export function UncertaintyExplorer({
   });
 
   return (
+    <TooltipProvider>
     <Card>
       <CardHeader>
         <CardTitle>Uncertainty Explorer</CardTitle>
         <CardDescription>
-          All observations ranked by prediction uncertainty. Click any column
-          header to sort. Highlighted rows indicate high uncertainty or
-          predictions that straddle the decision boundary.
+          All observations ranked by prediction uncertainty. Index corresponds
+          to the original row number in your CSV. Click any column header to
+          sort. Hover the info icons for column explanations.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -240,5 +293,6 @@ export function UncertaintyExplorer({
         </p>
       </CardContent>
     </Card>
+    </TooltipProvider>
   );
 }
