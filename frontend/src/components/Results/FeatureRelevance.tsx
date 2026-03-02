@@ -1,6 +1,7 @@
 import { useRef, useEffect, useMemo } from "react";
 import * as d3 from "d3";
 import { styleAxis } from "@/utils/d3-helpers";
+import { createChartTooltip } from "@/utils/d3-tooltip";
 import {
   Card,
   CardContent,
@@ -29,6 +30,7 @@ const MIN_CHART_HEIGHT = 200;
  */
 export function FeatureRelevance({ features }: FeatureRelevanceProps) {
   const svgRef = useRef<SVGSVGElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
 
   // Sort by rank ascending so rank 1 appears at top
   const sortedFeatures = useMemo(
@@ -48,10 +50,13 @@ export function FeatureRelevance({ features }: FeatureRelevanceProps) {
   const CHART_WIDTH = 700;
 
   useEffect(() => {
-    if (!svgRef.current || sortedFeatures.length === 0) return;
+    if (!svgRef.current || !containerRef.current || sortedFeatures.length === 0) return;
 
     const svg = d3.select(svgRef.current);
     svg.selectAll("*").remove();
+
+    const tooltip = createChartTooltip(containerRef.current);
+    const totalFeatures = sortedFeatures.length;
 
     const innerWidth = CHART_WIDTH - MARGIN.left - MARGIN.right;
     const innerHeight =
@@ -78,7 +83,7 @@ export function FeatureRelevance({ features }: FeatureRelevanceProps) {
       .range([0, innerHeight])
       .padding(0.3);
 
-    // Bars (median length-scale)
+    // Bars (median length-scale) with tooltip and hover
     g.selectAll(".bar")
       .data(sortedFeatures)
       .enter()
@@ -90,7 +95,22 @@ export function FeatureRelevance({ features }: FeatureRelevanceProps) {
       .attr("height", y.bandwidth())
       .attr("fill", "var(--color-primary)")
       .attr("opacity", 0.6)
-      .attr("rx", 3);
+      .attr("rx", 3)
+      .style("cursor", "default")
+      .on("mousemove", (event: MouseEvent, d) => {
+        d3.select(event.currentTarget as SVGRectElement).attr("opacity", 0.85);
+        tooltip.show(
+          event,
+          `<b>${d.feature_name}</b><br/>` +
+            `Median: ${d.median.toFixed(3)}<br/>` +
+            `95% CI: [${d.ci_95_lower.toFixed(3)}, ${d.ci_95_upper.toFixed(3)}]<br/>` +
+            `Rank: ${d.rank} of ${totalFeatures}`,
+        );
+      })
+      .on("mouseleave", (event: MouseEvent) => {
+        d3.select(event.currentTarget as SVGRectElement).attr("opacity", 0.6);
+        tooltip.hide();
+      });
 
     // Error bars (95% CI)
     sortedFeatures.forEach((d) => {
@@ -152,6 +172,10 @@ export function FeatureRelevance({ features }: FeatureRelevanceProps) {
           .attr("fill", "currentColor")
           .attr("font-size", "12px"),
       );
+
+    return () => {
+      tooltip.destroy();
+    };
   }, [sortedFeatures, chartHeight]);
 
   if (features.length === 0) {
@@ -179,7 +203,7 @@ export function FeatureRelevance({ features }: FeatureRelevanceProps) {
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <div className="w-full overflow-x-auto">
+        <div ref={containerRef} className="w-full overflow-x-auto">
           <svg
             ref={svgRef}
             className="w-full"

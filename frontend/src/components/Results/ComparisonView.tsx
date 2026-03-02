@@ -1,6 +1,7 @@
 import { useRef, useEffect, useMemo } from "react";
 import * as d3 from "d3";
 import { styleAxis } from "@/utils/d3-helpers";
+import { createChartTooltip } from "@/utils/d3-tooltip";
 import { MetricCard } from "@/components/Results/MetricCard";
 import {
   Card,
@@ -30,6 +31,7 @@ const CHART_SIZE = 450;
  */
 export function ComparisonView({ comparison }: ComparisonViewProps) {
   const svgRef = useRef<SVGSVGElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
 
   // Pair up GP and HSGP predictions by index for the scatter plot.
   // Combine train + test from both methods.
@@ -62,10 +64,12 @@ export function ComparisonView({ comparison }: ComparisonViewProps) {
   }, [comparison]);
 
   useEffect(() => {
-    if (!svgRef.current || pairedData.length === 0) return;
+    if (!svgRef.current || !containerRef.current || pairedData.length === 0) return;
 
     const svg = d3.select(svgRef.current);
     svg.selectAll("*").remove();
+
+    const tooltip = createChartTooltip(containerRef.current);
 
     const innerSize = CHART_SIZE - MARGIN.left - MARGIN.right;
     const innerHeight = CHART_SIZE - MARGIN.top - MARGIN.bottom;
@@ -89,18 +93,49 @@ export function ComparisonView({ comparison }: ComparisonViewProps) {
       .attr("stroke-dasharray", "6,4")
       .attr("stroke-opacity", 0.35);
 
-    // Data points
-    pairedData.forEach((d) => {
-      g.append("circle")
-        .attr("cx", x(d.gp_mean))
-        .attr("cy", y(d.hsgp_mean))
-        .attr("r", 3.5)
-        .attr("fill", "var(--color-primary)")
-        .attr("fill-opacity", 0.5)
-        .attr("stroke", "var(--color-primary)")
-        .attr("stroke-width", 0.5)
-        .attr("stroke-opacity", 0.8);
-    });
+    // Data points — D3 data-join with tooltip and hover
+    type PairedDatum = { index: number; gp_mean: number; hsgp_mean: number };
+
+    g.selectAll<SVGCircleElement, PairedDatum>(".comp-point")
+      .data(pairedData, (d) => d.index)
+      .join("circle")
+      .attr("class", "comp-point")
+      .attr("cx", (d) => x(d.gp_mean))
+      .attr("cy", (d) => y(d.hsgp_mean))
+      .attr("r", 3.5)
+      .attr("fill", "var(--color-primary)")
+      .attr("fill-opacity", 0.5)
+      .attr("stroke", "var(--color-primary)")
+      .attr("stroke-width", 0.5)
+      .attr("stroke-opacity", 0.8)
+      .style("cursor", "default")
+      .on("mouseenter", (event: MouseEvent, d) => {
+        const el = d3.select(event.currentTarget as SVGCircleElement);
+        el.attr("r", 5.5).attr("fill-opacity", 0.9);
+        const diff = Math.abs(d.gp_mean - d.hsgp_mean);
+        tooltip.show(
+          event,
+          `<b>Obs #${d.index}</b><br/>` +
+            `GP: ${d.gp_mean.toFixed(3)}<br/>` +
+            `HSGP: ${d.hsgp_mean.toFixed(3)}<br/>` +
+            `Diff: ${diff.toFixed(4)}`,
+        );
+      })
+      .on("mousemove", (event: MouseEvent, d) => {
+        const diff = Math.abs(d.gp_mean - d.hsgp_mean);
+        tooltip.show(
+          event,
+          `<b>Obs #${d.index}</b><br/>` +
+            `GP: ${d.gp_mean.toFixed(3)}<br/>` +
+            `HSGP: ${d.hsgp_mean.toFixed(3)}<br/>` +
+            `Diff: ${diff.toFixed(4)}`,
+        );
+      })
+      .on("mouseleave", (event: MouseEvent) => {
+        const el = d3.select(event.currentTarget as SVGCircleElement);
+        el.attr("r", 3.5).attr("fill-opacity", 0.5);
+        tooltip.hide();
+      });
 
     // Axes
     const xAxisGroup = g
@@ -140,6 +175,10 @@ export function ComparisonView({ comparison }: ComparisonViewProps) {
       .attr("fill", "currentColor")
       .attr("font-size", "12px")
       .text("HSGP posterior mean");
+
+    return () => {
+      tooltip.destroy();
+    };
   }, [pairedData]);
 
   const { metrics } = comparison;
@@ -185,7 +224,7 @@ export function ComparisonView({ comparison }: ComparisonViewProps) {
             Each point is one observation. Points on the dashed diagonal
             indicate perfect agreement between the two methods.
           </p>
-          <div className="flex justify-center overflow-x-auto">
+          <div ref={containerRef} className="flex justify-center overflow-x-auto">
             <svg
               ref={svgRef}
               className="max-w-[450px]"

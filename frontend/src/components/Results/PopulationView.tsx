@@ -1,6 +1,7 @@
-import { useState, useRef, useEffect, useMemo } from "react";
+import { useState, useRef, useEffect, useMemo, useCallback } from "react";
 import * as d3 from "d3";
 import { styleAxis } from "@/utils/d3-helpers";
+import { createChartTooltip } from "@/utils/d3-tooltip";
 import {
   Card,
   CardContent,
@@ -42,7 +43,16 @@ export function PopulationView({
   onSelectObservation,
 }: PopulationViewProps) {
   const [filter, setFilter] = useState<SplitFilter>("all");
+  const [isZoomed, setIsZoomed] = useState(false);
   const svgRef = useRef<SVGSVGElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const zoomRef = useRef<d3.ZoomBehavior<SVGSVGElement, unknown> | null>(null);
+
+  const resetZoom = useCallback(() => {
+    if (!svgRef.current || !zoomRef.current) return;
+    const svg = d3.select<SVGSVGElement, unknown>(svgRef.current);
+    svg.transition().duration(300).call(zoomRef.current.transform, d3.zoomIdentity);
+  }, []);
 
   const filteredData = useMemo(() => {
     switch (filter) {
@@ -56,17 +66,21 @@ export function PopulationView({
   }, [trainPredictions, testPredictions, filter]);
 
   useEffect(() => {
-    if (!svgRef.current) return;
+    if (!svgRef.current || !containerRef.current) return;
 
-    const svg = d3.select(svgRef.current);
+    const svg = d3.select<SVGSVGElement, unknown>(svgRef.current);
     svg.selectAll("*").remove();
+
+    const tooltip = createChartTooltip(containerRef.current);
 
     const innerWidth = CHART_WIDTH - MARGIN.left - MARGIN.right;
     const innerHeight = CHART_HEIGHT - MARGIN.top - MARGIN.bottom;
 
-    const g = svg
+    svg
       .attr("viewBox", `0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`)
-      .attr("preserveAspectRatio", "xMidYMid meet")
+      .attr("preserveAspectRatio", "xMidYMid meet");
+
+    const g = svg
       .append("g")
       .attr("transform", `translate(${MARGIN.left},${MARGIN.top})`);
 
@@ -78,7 +92,7 @@ export function PopulationView({
         .attr("fill", "currentColor")
         .attr("font-size", "14px")
         .text("No observations to display.");
-      return;
+      return () => { tooltip.destroy(); };
     }
 
     // Scales
@@ -131,7 +145,7 @@ export function PopulationView({
       .attr("stroke-width", 1)
       .attr("stroke-opacity", 0.35);
 
-    // Points (posterior mean) — data-join with click navigation
+    // Points (posterior mean) — data-join with click navigation and tooltip
     g.selectAll<SVGCircleElement, ObservationPrediction>(".point")
       .data(filteredData, (d) => d.index)
       .join("circle")
@@ -150,6 +164,33 @@ export function PopulationView({
       .style("cursor", onSelectObservation ? "pointer" : "default")
       .on("click", (_event, d) => {
         onSelectObservation?.(d.index);
+      })
+      .on("mouseenter", (event: MouseEvent, d) => {
+        const el = d3.select(event.currentTarget as SVGCircleElement);
+        el.attr("r", 5).attr("fill-opacity", 1);
+        const trueLabel = d.true_label !== null ? d.true_label : "N/A";
+        tooltip.show(
+          event,
+          `<b>Obs #${d.index}</b><br/>` +
+            `Mean: ${d.posterior_mean.toFixed(3)}<br/>` +
+            `95% CI: [${d.ci_95_lower.toFixed(3)}, ${d.ci_95_upper.toFixed(3)}]<br/>` +
+            `True: ${trueLabel} | ${d.split}`,
+        );
+      })
+      .on("mousemove", (event: MouseEvent, d) => {
+        const trueLabel = d.true_label !== null ? d.true_label : "N/A";
+        tooltip.show(
+          event,
+          `<b>Obs #${d.index}</b><br/>` +
+            `Mean: ${d.posterior_mean.toFixed(3)}<br/>` +
+            `95% CI: [${d.ci_95_lower.toFixed(3)}, ${d.ci_95_upper.toFixed(3)}]<br/>` +
+            `True: ${trueLabel} | ${d.split}`,
+        );
+      })
+      .on("mouseleave", (event: MouseEvent) => {
+        const el = d3.select(event.currentTarget as SVGCircleElement);
+        el.attr("r", 3).attr("fill-opacity", 0.7);
+        tooltip.hide();
       });
 
     // Axes
@@ -166,7 +207,7 @@ export function PopulationView({
       .attr("text-anchor", "middle")
       .attr("fill", "currentColor")
       .attr("font-size", "12px")
-      .text("Observation index");
+      .text("Observation (CSV row number)");
 
     const yAxisGroup = g.append("g").call(
       d3
@@ -213,6 +254,30 @@ export function PopulationView({
       .attr("fill", "currentColor")
       .attr("font-size", "11px")
       .text("Class 1");
+
+    // Zoom (Ctrl+scroll only to avoid hijacking normal page scroll)
+    const zoom = d3
+      .zoom<SVGSVGElement, unknown>()
+      .scaleExtent([1, 10])
+      .filter((event: Event) => {
+        if (event.type === "wheel") return (event as WheelEvent).ctrlKey;
+        return true;
+      })
+      .on("zoom", (event) => {
+        g.attr("transform", `translate(${MARGIN.left},${MARGIN.top}) ${event.transform.toString()}`);
+        const t = event.transform as d3.ZoomTransform;
+        setIsZoomed(t.k !== 1 || t.x !== 0 || t.y !== 0);
+      });
+
+    svg.call(zoom);
+    zoomRef.current = zoom;
+
+    // Reset zoom state when data changes
+    setIsZoomed(false);
+
+    return () => {
+      tooltip.destroy();
+    };
   }, [filteredData, onSelectObservation]);
 
   return (
@@ -247,7 +312,14 @@ export function PopulationView({
         </div>
       </CardHeader>
       <CardContent>
-        <div className="w-full overflow-x-auto">
+        {isZoomed && (
+          <div className="mb-2 flex justify-end">
+            <Button variant="outline" size="sm" onClick={resetZoom}>
+              Reset zoom
+            </Button>
+          </div>
+        )}
+        <div ref={containerRef} className="w-full overflow-x-auto">
           <svg
             ref={svgRef}
             className="w-full"
@@ -255,6 +327,11 @@ export function PopulationView({
             aria-label={`Population scatter plot showing ${filteredData.length} observations with posterior means and 95% credible intervals`}
           />
         </div>
+        {filteredData.length > 0 && (
+          <p className="mt-1 text-xs text-muted-foreground">
+            Ctrl + scroll to zoom. Click a point to view its detail.
+          </p>
+        )}
       </CardContent>
     </Card>
   );

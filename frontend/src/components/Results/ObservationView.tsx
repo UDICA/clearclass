@@ -108,6 +108,7 @@ export function ObservationView({
   jobId,
 }: ObservationViewProps) {
   const svgRef = useRef<SVGSVGElement>(null);
+  const intervalContainerRef = useRef<HTMLDivElement>(null);
   const densitySvgRef = useRef<SVGSVGElement>(null);
   const densityContainerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -189,10 +190,12 @@ export function ObservationView({
 
   // Render D3 interval chart whenever the selected observation changes
   useEffect(() => {
-    if (!svgRef.current || !observation) return;
+    if (!svgRef.current || !intervalContainerRef.current || !observation) return;
 
     const svg = d3.select(svgRef.current);
     svg.selectAll("*").remove();
+
+    const tooltip = createChartTooltip(intervalContainerRef.current);
 
     const innerWidth = CHART_WIDTH - MARGIN.left - MARGIN.right;
     const innerHeight = CHART_HEIGHT - MARGIN.top - MARGIN.bottom;
@@ -228,37 +231,64 @@ export function ObservationView({
       .attr("opacity", 0.6)
       .text("0.5 boundary");
 
-    // 95% CI — widest, lightest
-    g.append("rect")
-      .attr("x", x(observation.ci_95_lower))
-      .attr("y", centerY - 30)
-      .attr("width", x(observation.ci_95_upper) - x(observation.ci_95_lower))
-      .attr("height", 60)
-      .attr("fill", "var(--color-primary)")
-      .attr("opacity", 0.15)
-      .attr("rx", 4);
+    // CI rects with tooltip hover
+    const ciIntervals = [
+      {
+        label: "95% CI",
+        lower: observation.ci_95_lower,
+        upper: observation.ci_95_upper,
+        yOff: 30,
+        height: 60,
+        baseOpacity: 0.15,
+        hoverOpacity: 0.3,
+        rx: 4,
+      },
+      {
+        label: "80% CI",
+        lower: observation.ci_80_lower,
+        upper: observation.ci_80_upper,
+        yOff: 22,
+        height: 44,
+        baseOpacity: 0.25,
+        hoverOpacity: 0.4,
+        rx: 3,
+      },
+      {
+        label: "50% CI",
+        lower: observation.ci_50_lower,
+        upper: observation.ci_50_upper,
+        yOff: 14,
+        height: 28,
+        baseOpacity: 0.4,
+        hoverOpacity: 0.6,
+        rx: 2,
+      },
+    ];
 
-    // 80% CI
-    g.append("rect")
-      .attr("x", x(observation.ci_80_lower))
-      .attr("y", centerY - 22)
-      .attr("width", x(observation.ci_80_upper) - x(observation.ci_80_lower))
-      .attr("height", 44)
-      .attr("fill", "var(--color-primary)")
-      .attr("opacity", 0.25)
-      .attr("rx", 3);
+    ciIntervals.forEach((ci) => {
+      g.append("rect")
+        .attr("x", x(ci.lower))
+        .attr("y", centerY - ci.yOff)
+        .attr("width", x(ci.upper) - x(ci.lower))
+        .attr("height", ci.height)
+        .attr("fill", "var(--color-primary)")
+        .attr("opacity", ci.baseOpacity)
+        .attr("rx", ci.rx)
+        .style("cursor", "default")
+        .on("mousemove", (event: MouseEvent) => {
+          d3.select(event.currentTarget as SVGRectElement).attr("opacity", ci.hoverOpacity);
+          tooltip.show(
+            event,
+            `<b>${ci.label}:</b> [${ci.lower.toFixed(3)}, ${ci.upper.toFixed(3)}]`,
+          );
+        })
+        .on("mouseleave", (event: MouseEvent) => {
+          d3.select(event.currentTarget as SVGRectElement).attr("opacity", ci.baseOpacity);
+          tooltip.hide();
+        });
+    });
 
-    // 50% CI — narrowest, darkest
-    g.append("rect")
-      .attr("x", x(observation.ci_50_lower))
-      .attr("y", centerY - 14)
-      .attr("width", x(observation.ci_50_upper) - x(observation.ci_50_lower))
-      .attr("height", 28)
-      .attr("fill", "var(--color-primary)")
-      .attr("opacity", 0.4)
-      .attr("rx", 2);
-
-    // Posterior median — vertical line
+    // Posterior median — vertical line with tooltip
     g.append("line")
       .attr("x1", x(observation.posterior_median))
       .attr("x2", x(observation.posterior_median))
@@ -266,16 +296,41 @@ export function ObservationView({
       .attr("y2", centerY + 34)
       .attr("stroke", "var(--color-primary)")
       .attr("stroke-width", 1.5)
-      .attr("stroke-dasharray", "3,3");
+      .attr("stroke-dasharray", "3,3")
+      .style("pointer-events", "stroke")
+      .style("cursor", "default")
+      .on("mousemove", (event: MouseEvent) => {
+        d3.select(event.currentTarget as SVGLineElement).attr("stroke-width", 3);
+        tooltip.show(
+          event,
+          `<b>Posterior median:</b> ${observation.posterior_median.toFixed(4)}`,
+        );
+      })
+      .on("mouseleave", (event: MouseEvent) => {
+        d3.select(event.currentTarget as SVGLineElement).attr("stroke-width", 1.5);
+        tooltip.hide();
+      });
 
-    // Posterior mean — solid dot
+    // Posterior mean — solid dot with tooltip
     g.append("circle")
       .attr("cx", x(observation.posterior_mean))
       .attr("cy", centerY)
       .attr("r", 6)
       .attr("fill", "var(--color-primary)")
       .attr("stroke", "white")
-      .attr("stroke-width", 2);
+      .attr("stroke-width", 2)
+      .style("cursor", "default")
+      .on("mousemove", (event: MouseEvent) => {
+        d3.select(event.currentTarget as SVGCircleElement).attr("r", 8);
+        tooltip.show(
+          event,
+          `<b>Posterior mean:</b> ${observation.posterior_mean.toFixed(4)}`,
+        );
+      })
+      .on("mouseleave", (event: MouseEvent) => {
+        d3.select(event.currentTarget as SVGCircleElement).attr("r", 6);
+        tooltip.hide();
+      });
 
     // Legend items below the chart area
     const legendY = innerHeight + 28;
@@ -359,6 +414,10 @@ export function ObservationView({
       .attr("fill", "currentColor")
       .attr("font-size", "12px")
       .text("P(y = 1 | x)");
+
+    return () => {
+      tooltip.destroy();
+    };
   }, [observation]);
 
   // Render the density chart (histogram + KDE) when samples arrive
@@ -655,7 +714,7 @@ export function ObservationView({
             <Separator />
 
             {/* D3 interval chart */}
-            <div className="w-full overflow-x-auto">
+            <div ref={intervalContainerRef} className="w-full overflow-x-auto">
               <svg
                 ref={svgRef}
                 className="w-full max-w-[600px]"
