@@ -15,7 +15,7 @@ from fastapi import APIRouter, Form, HTTPException, UploadFile
 
 from src.api.schemas import ColumnInfo, DatasetStats, UploadResponse
 from src.data.ingestion import analyze_columns, load_csv
-from src.data.validation import validate_dataset
+from src.data.validation import detect_binary_target, validate_dataset
 
 logger = logging.getLogger(__name__)
 
@@ -28,7 +28,7 @@ _SAMPLE_DATA_PATH = Path(__file__).resolve().parents[4] / "sample-data" / "churn
 @router.post("/upload", response_model=UploadResponse)
 async def upload_csv(
     file: UploadFile,
-    target_column: str = Form(...),
+    target_column: str | None = Form(None),
 ) -> UploadResponse:
     """Upload a CSV dataset for classification.
 
@@ -36,9 +36,11 @@ async def upload_csv(
     GP classification (binary target, numeric features, minimum size),
     and returns a structured analysis of which columns were kept/dropped.
 
+    If target_column is not provided, auto-detects the binary column.
+
     Args:
         file: The uploaded CSV file.
-        target_column: Name of the binary target column.
+        target_column: Name of the binary target column (auto-detected if omitted).
 
     Returns:
         UploadResponse with dataset_id, column analysis, and basic stats.
@@ -52,6 +54,13 @@ async def upload_csv(
 
     if len(df) == 0:
         raise HTTPException(status_code=400, detail="CSV file contains no data rows.")
+
+    # Auto-detect target column if not provided
+    if target_column is None:
+        try:
+            target_column = detect_binary_target(df)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     # Validate and analyze
     try:

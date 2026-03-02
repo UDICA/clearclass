@@ -29,6 +29,43 @@ class ValidationResult(BaseModel):
     n_features: int
 
 
+def detect_binary_target(df: pd.DataFrame) -> str:
+    """Auto-detect the binary target column in a DataFrame.
+
+    Scans all columns for one that contains exactly the values {0, 1}
+    (integer or float). If exactly one such column exists, returns its name.
+
+    Args:
+        df: The input DataFrame.
+
+    Returns:
+        Name of the detected binary target column.
+
+    Raises:
+        ValueError: If zero or more than one binary column is found.
+    """
+    candidates = []
+    for col in df.columns:
+        try:
+            unique = set(df[col].dropna().unique())
+            if unique == {0, 1} or unique == {0.0, 1.0}:
+                candidates.append(col)
+        except TypeError:
+            continue
+
+    if len(candidates) == 0:
+        raise ValueError(
+            "No binary target column detected. "
+            "The dataset must contain a column with exactly two unique values: 0 and 1."
+        )
+    if len(candidates) > 1:
+        raise ValueError(
+            f"Multiple binary columns detected: {candidates}. "
+            "Please specify which one is the target by providing the 'target_column' field."
+        )
+    return candidates[0]
+
+
 def validate_binary_target(series: pd.Series) -> None:
     """Validate that a series contains only binary (0/1) values with no missing data.
 
