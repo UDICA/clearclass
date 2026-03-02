@@ -195,11 +195,23 @@ export function FeatureRelevance({ features }: FeatureRelevanceProps) {
     <Card>
       <CardHeader>
         <CardTitle>Feature Relevance</CardTitle>
-        <CardDescription>
-          ARD length-scale posteriors ranked by relevance. Shorter length-scales
-          indicate features where the model function varies more quickly —
-          meaning the feature has stronger influence on the classification.
-          Error bars show 95% credible intervals on the length-scale estimate.
+        <CardDescription className="space-y-2">
+          <span className="block">
+            Each feature receives its own length-scale parameter during model
+            training. A shorter bar means the model&apos;s predictions change more
+            rapidly along that feature — it&apos;s more influential to the
+            classification. A longer bar means the model is relatively
+            insensitive to changes in that feature.
+          </span>
+          <span className="block">
+            Example: if &quot;monthly_spend&quot; has a length-scale of 0.8 and
+            &quot;tenure_months&quot; has 2.5, the model relies more heavily on
+            monthly_spend — small changes in spending shift the predicted churn
+            probability more than equivalent changes in tenure. Error bars show
+            the 95% credible interval: a narrow interval means the model is
+            confident about that feature&apos;s importance; a wide interval means
+            the evidence is less conclusive.
+          </span>
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -211,6 +223,9 @@ export function FeatureRelevance({ features }: FeatureRelevanceProps) {
             aria-label={`Feature relevance chart showing ${features.length} features ranked by ARD length-scale`}
           />
         </div>
+        <p className="text-xs text-muted-foreground mt-3">
+          Shorter bar = stronger influence on predictions. Hover any bar for details.
+        </p>
       </CardContent>
     </Card>
   );
