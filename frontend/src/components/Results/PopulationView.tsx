@@ -19,6 +19,8 @@ interface PopulationViewProps {
   trainPredictions: ObservationPrediction[];
   /** Test-set predictions. */
   testPredictions: ObservationPrediction[];
+  /** Callback to navigate to a specific observation's detail view. */
+  onSelectObservation?: (index: number) => void;
 }
 
 const MARGIN = { top: 20, right: 20, bottom: 50, left: 55 };
@@ -37,6 +39,7 @@ const CHART_HEIGHT = 400;
 export function PopulationView({
   trainPredictions,
   testPredictions,
+  onSelectObservation,
 }: PopulationViewProps) {
   const [filter, setFilter] = useState<SplitFilter>("all");
   const svgRef = useRef<SVGSVGElement>(null);
@@ -113,35 +116,41 @@ export function PopulationView({
       .attr("opacity", 0.5)
       .text("0.5 boundary");
 
-    // Error bars (95% CI)
-    filteredData.forEach((d) => {
-      const color =
-        d.true_label === 1 ? colorClass1 : colorClass0;
+    // Error bars (95% CI) — data-join
+    g.selectAll<SVGLineElement, ObservationPrediction>(".error-bar")
+      .data(filteredData, (d) => d.index)
+      .join("line")
+      .attr("class", "error-bar")
+      .attr("x1", (d) => x(d.index))
+      .attr("x2", (d) => x(d.index))
+      .attr("y1", (d) => y(d.ci_95_lower))
+      .attr("y2", (d) => y(d.ci_95_upper))
+      .attr("stroke", (d) =>
+        d.true_label === 1 ? colorClass1 : colorClass0,
+      )
+      .attr("stroke-width", 1)
+      .attr("stroke-opacity", 0.35);
 
-      g.append("line")
-        .attr("x1", x(d.index))
-        .attr("x2", x(d.index))
-        .attr("y1", y(d.ci_95_lower))
-        .attr("y2", y(d.ci_95_upper))
-        .attr("stroke", color)
-        .attr("stroke-width", 1)
-        .attr("stroke-opacity", 0.35);
-    });
-
-    // Points (posterior mean)
-    filteredData.forEach((d) => {
-      const color =
-        d.true_label === 1 ? colorClass1 : colorClass0;
-
-      g.append("circle")
-        .attr("cx", x(d.index))
-        .attr("cy", y(d.posterior_mean))
-        .attr("r", 3)
-        .attr("fill", color)
-        .attr("fill-opacity", 0.7)
-        .attr("stroke", color)
-        .attr("stroke-width", 0.5);
-    });
+    // Points (posterior mean) — data-join with click navigation
+    g.selectAll<SVGCircleElement, ObservationPrediction>(".point")
+      .data(filteredData, (d) => d.index)
+      .join("circle")
+      .attr("class", "point")
+      .attr("cx", (d) => x(d.index))
+      .attr("cy", (d) => y(d.posterior_mean))
+      .attr("r", 3)
+      .attr("fill", (d) =>
+        d.true_label === 1 ? colorClass1 : colorClass0,
+      )
+      .attr("fill-opacity", 0.7)
+      .attr("stroke", (d) =>
+        d.true_label === 1 ? colorClass1 : colorClass0,
+      )
+      .attr("stroke-width", 0.5)
+      .style("cursor", onSelectObservation ? "pointer" : "default")
+      .on("click", (_event, d) => {
+        onSelectObservation?.(d.index);
+      });
 
     // Axes
     const xAxisGroup = g
@@ -204,7 +213,7 @@ export function PopulationView({
       .attr("fill", "currentColor")
       .attr("font-size", "11px")
       .text("Class 1");
-  }, [filteredData]);
+  }, [filteredData, onSelectObservation]);
 
   return (
     <Card>

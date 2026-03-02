@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   Card,
   CardContent,
@@ -54,6 +54,23 @@ export function ResultsDashboard({
       ...predictions.test_predictions,
     ];
   }, [predictions]);
+
+  // Shared selection state — lifted here so UncertaintyExplorer rows
+  // and PopulationView points can navigate to ObservationView.
+  const [selectedObsIndex, setSelectedObsIndex] = useState<number | null>(null);
+  const [activeTab, setActiveTab] = useState("observation");
+
+  // Initialize selection to first prediction once data arrives
+  const effectiveSelectedIndex =
+    selectedObsIndex ?? (allPredictions.length > 0 ? allPredictions[0].index : null);
+
+  const handleSelectObservation = useCallback(
+    (index: number) => {
+      setSelectedObsIndex(index);
+      setActiveTab("observation");
+    },
+    [],
+  );
 
   // Loading state
   if (isLoading) {
@@ -115,7 +132,7 @@ export function ResultsDashboard({
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
-      <Tabs defaultValue="observation">
+      <Tabs value={activeTab} onValueChange={setActiveTab}>
         <TabsList className="flex-wrap">
           <TabsTrigger value="observation">Observation</TabsTrigger>
           <TabsTrigger value="population">Population</TabsTrigger>
@@ -128,18 +145,27 @@ export function ResultsDashboard({
         </TabsList>
 
         <TabsContent value="observation">
-          <ObservationView predictions={allPredictions} />
+          <ObservationView
+            predictions={allPredictions}
+            selectedIndex={effectiveSelectedIndex}
+            onSelectObservation={handleSelectObservation}
+            jobId={jobId}
+          />
         </TabsContent>
 
         <TabsContent value="population">
           <PopulationView
             trainPredictions={predictions.train_predictions}
             testPredictions={predictions.test_predictions}
+            onSelectObservation={handleSelectObservation}
           />
         </TabsContent>
 
         <TabsContent value="uncertainty">
-          <UncertaintyExplorer predictions={allPredictions} />
+          <UncertaintyExplorer
+            predictions={allPredictions}
+            onSelectObservation={handleSelectObservation}
+          />
         </TabsContent>
 
         <TabsContent value="threshold">

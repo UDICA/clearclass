@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useMemo } from "react";
+import { useRef, useEffect, useMemo } from "react";
 import * as d3 from "d3";
 import { styleAxis } from "@/utils/d3-helpers";
 import { MetricCard } from "@/components/Results/MetricCard";
@@ -23,6 +23,12 @@ import type { ObservationPrediction } from "@/types";
 interface ObservationViewProps {
   /** All predictions (train + test combined). */
   predictions: ObservationPrediction[];
+  /** Currently selected observation index, controlled by parent. */
+  selectedIndex: number | null;
+  /** Callback to change the selected observation. */
+  onSelectObservation: (index: number) => void;
+  /** The fitting job ID (needed for posterior samples fetch). */
+  jobId: string;
 }
 
 /** Margin configuration for the D3 chart. */
@@ -37,10 +43,12 @@ const CHART_HEIGHT = 280;
  * a horizontal interval chart over [0,1] showing the 50%, 80%, and 95%
  * credible intervals, posterior mean, median, and the 0.5 decision boundary.
  */
-export function ObservationView({ predictions }: ObservationViewProps) {
-  const [selectedIndex, setSelectedIndex] = useState<number>(
-    predictions.length > 0 ? predictions[0].index : 0,
-  );
+export function ObservationView({
+  predictions,
+  selectedIndex,
+  onSelectObservation,
+  jobId: _jobId,
+}: ObservationViewProps) {
   const svgRef = useRef<SVGSVGElement>(null);
 
   const observation = useMemo(
@@ -251,8 +259,8 @@ export function ObservationView({ predictions }: ObservationViewProps) {
             Observation
           </label>
           <Select
-            value={selectedIndex.toString()}
-            onValueChange={(v) => setSelectedIndex(Number(v))}
+            value={selectedIndex !== null ? selectedIndex.toString() : ""}
+            onValueChange={(v) => onSelectObservation(Number(v))}
           >
             <SelectTrigger id="observation-select" className="w-48">
               <SelectValue placeholder="Select observation" />

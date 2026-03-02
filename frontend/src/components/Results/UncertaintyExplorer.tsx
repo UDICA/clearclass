@@ -20,6 +20,8 @@ import type { ObservationPrediction } from "@/types";
 interface UncertaintyExplorerProps {
   /** All predictions (train + test combined). */
   predictions: ObservationPrediction[];
+  /** Callback to navigate to a specific observation's detail view. */
+  onSelectObservation?: (index: number) => void;
 }
 
 /** Row data with computed CI width for sorting. */
@@ -38,6 +40,7 @@ const columnHelper = createColumnHelper<UncertaintyRow>();
  */
 export function UncertaintyExplorer({
   predictions,
+  onSelectObservation,
 }: UncertaintyExplorerProps) {
   const [sorting, setSorting] = useState<SortingState>([
     { id: "ci_width", desc: true },
@@ -192,7 +195,26 @@ export function UncertaintyExplorer({
                       isHighlighted
                         ? "bg-destructive/5"
                         : "hover:bg-muted/30"
-                    }`}
+                    } ${onSelectObservation ? "cursor-pointer" : ""}`}
+                    onClick={() =>
+                      onSelectObservation?.(row.original.index)
+                    }
+                    onKeyDown={(e) => {
+                      if (
+                        onSelectObservation &&
+                        (e.key === "Enter" || e.key === " ")
+                      ) {
+                        e.preventDefault();
+                        onSelectObservation(row.original.index);
+                      }
+                    }}
+                    tabIndex={onSelectObservation ? 0 : undefined}
+                    role={onSelectObservation ? "button" : undefined}
+                    aria-label={
+                      onSelectObservation
+                        ? `View observation #${row.original.index}`
+                        : undefined
+                    }
                   >
                     {row.getVisibleCells().map((cell) => (
                       <td
